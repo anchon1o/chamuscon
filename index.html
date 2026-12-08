@@ -120,6 +120,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulatio
 .acts button:disabled{opacity:.35;cursor:default}
 .hint{font-size:13px;color:var(--fire2);min-height:1em;margin:0}
 .mov{background:rgba(0,0,0,.25);border-radius:10px;padding:8px 10px;font-size:14px;display:flex;flex-direction:column;gap:4px}
+.steps{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--ink2);margin:4px 0 0;flex-wrap:nowrap}.steps i{opacity:.5;font-style:normal}
+.steps span{display:flex;align-items:center;gap:4px;padding:3px 8px 3px 3px;border-radius:20px;background:rgba(0,0,0,.25);white-space:nowrap}
+.steps b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#5a4330;color:var(--ink);font-size:12px}
+.steps span.on{background:var(--fire);color:#2a1200;font-weight:700}.steps span.on b{background:#2a1200;color:var(--fire2)}.steps span.done{opacity:.55}
+.doit{margin:4px 0 8px;font-size:14px;line-height:1.35;color:var(--ink);background:rgba(255,210,63,.1);border-inline-start:3px solid var(--fire);padding:5px 8px;border-radius:6px}
+.gk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:8px 0}
+.gki{display:flex;gap:6px;align-items:flex-start;background:var(--parch);color:var(--brown);border:2px solid #c9a86a;border-radius:10px;padding:5px 6px;font-size:12px;line-height:1.25;text-align:start}
+.gki img{width:42px;height:42px;object-fit:contain;flex:none}.gki small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:#8a6a40}.gki b{display:block;font-size:13px;color:#7a2a0a}
+.gki.spent{opacity:.55}.gki button{margin-top:4px;min-height:30px;padding:0 12px;border-radius:8px;border:0;background:var(--fire);font-weight:800;color:#2a1200}
 .mvh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .mov button.peek{font:inherit;font-size:12px;background:#3a2a1a;color:var(--ink);border:1px solid #6b4a2a;border-radius:8px;padding:4px 8px;min-height:30px;cursor:pointer;white-space:nowrap}
 .mov.pv{border:1px solid rgba(255,80,60,.55)}.mov .lg{margin:2px 0 0;font-size:12px;color:var(--ink2);line-height:1.3}
@@ -783,13 +792,16 @@ function ui(){
   const pk=G.cur+'|'+G.phase;if(pk!==lastPk){lastPk=pk;if(G.phase==='choose'||(G.phase==='act'&&!fx.bigT)){if(G.phase==='choose'){fx.big=pname(P);fx.size=40;fx.bigT=1.4}}else if(G.phase==='board'){fx.big=L.phase2;fx.size=30;fx.bigT=1.5}}
   S.innerHTML=`
   <div class="who"><h3>${esc(pname(P))}${online&&P.seat===online.seat?" "+esc(L.you):""}</h3><span class="phase">${online?esc(L.lobbyT+" "+online.code)+" · ":""}${esc(ph)}</span></div>
+  ${(()=>{const X=MVX[lang],st=G.phase==='choose'?0:G.phase==='act'?1:2,dk=!mine&&!G.over?'wait':G.phase;return G.over?'':`<div class="steps">${X.steps.map((n,i)=>`<span class="${i===st?'on':i<st?'done':''}"><b>${i+1}</b>${esc(n)}</span>`).join('<i>›</i>')}</div><p class="doit">${esc(X.do[dk]||'')}</p>`})()}
   <div class="stats">
     <div class="stat"><small>${ic(0)} ${L.ap}</small><b>${G.ap}</b><span class="pips">${Array.from({length:Math.min(G.ap,6)},()=>`<svg viewBox="-6 -10 12 17"><path d="${FLP}" fill="#ff7a1a"/></svg>`).join("")}</span></div>
     <div class="stat"><small>${ic(1)} ${L.belly}</small><div class="belly">${belly}</div></div>
     <div class="stat"><small>${ic(2)} ${L.void}</small><b>${G.voidN}</b></div>
   </div>
+  <div class="gk"><div class="gki"><img src="${AP}gardians/${P.keeper.id}.webp" alt=""><div><small>${esc(MVX[lang].kp)}</small><b>${esc(P.keeper.n)}</b><span>${esc(P.keeper.d[lang])}</span></div></div>
+   <div class="gki ${P.ready?'':'spent'}"><img src="${AP}obxectos/${P.item.id}.webp" alt=""><div><small>${esc(MVX[lang].it)}${P.ready?'':' · '+esc(L.spentW)}</small><b>${esc(P.item.n[lang])}</b><span>${esc(P.item.d[lang])}</span>${act&&P.ready&&!G.itemUsed&&!mode?`<button data-a="item">${L.use}</button>`:''}</div></div></div>
   ${!mine&&!G.over?`<p class="wait">${esc(fm(L.waitTurn,{p:pname(P)}))}</p>`:''}
-  ${mine&&G.phase==='choose'?`<div><p class="lab">${L.hand}</p><div class="hand">${P.hand.map((c,i)=>`<div class="ac">${c.k in ARTF?`<img class="art2" src="${AP}cartas/${ARTF[c.k]}.webp" ${FB} alt="">`:ART[c.k]()}<span class="nm">${esc(cn(c.k))}</span><span class="apb">${CARDS[c.k].ap} ${L.ap}</span><span class="ds">${esc(CARDS[c.k].d[lang])}</span>
+  ${mine&&G.phase==='choose'?`<div><p class="lab">${L.hand}</p><div class="hand">${P.hand.map((c,i)=>`<div class="ac">${c.k in ARTF?`<img class="art2" src="${AP}cartas/${ARTF[c.k]}.webp" ${FB} alt="">`:ART[c.k]()}<span class="nm">${esc(cn(c.k))}</span><span class="apb">${CARDS[c.k].ap} ${L.ap}</span><span class="ds">${esc(CARDS[c.k].d[lang].replace(/^\d+ (PA|EP)\. ?/,''))}</span>
      <div class="row"><button class="play" data-play="${i}" ${busy?'disabled':''}>${L.play}</button><button class="disc" data-disc="${i}" ${busy?'disabled':''}>${L.discard}</button></div></div>`).join('')}</div></div>`:''}
   ${mine&&G.phase==='act'?`<div class="acts">
     ${sp.map(([k,n])=>`<button class="sp" data-sp="${k}" ${act&&!mode?'':'disabled'}>${esc(n)} (${L.free})</button>`).join('')}
@@ -809,11 +821,6 @@ function ui(){
     <div class="mrow">${ico(hs(14,18,1.1)+pz(30,17,1.2))}<span>${esc(fm(L.mvSpawn,{n:M.n}))}</span></div>
     <div class="mrow">${ico(pz(20,16,1.5))}<span>${esc(L.mvPeas)} <b class="arr">${ARROW[M.pd]}</b>${M.rep?` ${esc(L.mvRep)}`:''}</span></div>
     <div class="mrow">${ico(kn(13,16,1.2)+ac2(29,16,1.2))}<span>${esc(L.mvKn)} <b class="arr">${M.path.map(d=>ARROW[d]).join(' ')}</b></span></div>${pv?`<p class="lg">${esc(X.leg)}</p>`:''}`:''}</div>`:''}
-  <details class="kpd" id="kpd" ${kpOpen?"open":""}><summary><img class="sm" src="${AP}gardians/${P.keeper.id}.webp" alt="">${esc(P.keeper.n)} · <img class="sm" src="${AP}obxectos/${P.item.id}.webp" alt="">${esc(P.item.n[lang])}${P.ready?"":" ("+esc(L.spentW)+")"}</summary><div class="kp">
-    <div class="pc"><img class="pcim" src="${AP}gardians/${P.keeper.id}.webp" alt=""><small>${L.keeper}</small><b>${esc(P.keeper.n)}</b>${esc(P.keeper.d[lang])}</div>
-    <div class="pc item ${P.ready?'':'spent'}"><img class="pcim ob" src="${AP}obxectos/${P.item.id}.webp" alt=""><small>${L.item}</small><b>${esc(P.item.n[lang])}</b>${esc(P.item.d[lang])}<span class="rc">${esc(RC[P.item.rc][lang])}</span>
-      <button data-a="item" ${act&&P.ready&&!G.itemUsed&&!mode?'':'disabled'}>${L.use}</button></div>
-  </div></details>
   <div class="decks"><span>${L.actDeck}: ${G.act.length}</span><span>${L.movDeck}: ${G.mov.length}</span></div>
   <ol class="log">${G.log.slice(0,12).map(l=>`<li>${esc(l)}</li>`).join('')}</ol>`;
 }
@@ -845,28 +852,28 @@ function renderMenu(){
 }
 
 const MVX={
-gl:{next:"Seguinte movemento (fase 2)",last:"Última carta de movemento",see:"Ver no taboleiro",hide:"Agochar",unk:"Toca barallar: non se sabe a seguinte",leg:"No taboleiro: vermello = por onde pasan os cabaleiros e onde dispara o arqueiro; frechas amarelas = aldeáns.",
+gl:{steps:["Carta","Dragón","Aldea"],do:{choose:"Escolle unha carta: dáche PA (puntos de acción) e ás veces un poder. Se a descartas, 2 PA.",act:"Gasta os PA: toca un cadro iluminado para moverte ou usa os botóns. Cando remates, toca o botón de abaixo.",board:"A aldea responde: saen aldeáns, camiñan, avanzan os cabaleiros e dispara o arqueiro.",end:"Mira o que pasou e pasa a quenda.",wait:"Agarda: xoga outra persoa."},kp:"Gardián · sempre activo",it:"Obxecto · unha vez",deckT:"A baralla de movemento (52 cartas)",deck:["Aldeáns no taboleiro despois da carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección dos aldeáns: 13 cartas de cada (↑ ↓ ← →).","Camiño de cabaleiros e arqueiro: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas fan que os aldeáns arranxen o cadro onde paran.","Cando se acaba, barállanse as xa usadas."],next:"Seguinte movemento (fase 2)",last:"Última carta de movemento",see:"Ver no taboleiro",hide:"Agochar",unk:"Toca barallar: non se sabe a seguinte",leg:"No taboleiro: vermello = por onde pasan os cabaleiros e onde dispara o arqueiro; frechas amarelas = aldeáns.",
  how:"Como se move cada figura",
  m:[["Dragón","Un cadro en cruz por cada PA. Non pode saír polo bordo (agás co Trasno). Pode estar no mesmo cadro ca outros."],
  ["Aldeáns","Todos dan un paso na mesma dirección (a da carta). Varios poden estar no mesmo cadro e entón móvense xuntos. Se saen por un bordo, entran polo contrario."],
  ["Cabaleiros","Fan o camiño da carta (1 a 3 pasos) e saen polo bordo contrario se cómpre. Se pasan polo cadro do dragón, golpe. Arranxan as casas queimadas por onde pasan."],
  ["Arqueiro","Fai o mesmo camiño e dispara en toda a fila ou columna segundo o seu último paso (↑↓ columna, ←→ fila). Non fere ao dragón se está no seu mesmo cadro."],
  ["O Martelón","Aparece ao primeiro golpe. Despois dos cabaleiros saca a súa propia carta e fai ese camiño."]]},
-es:{next:"Siguiente movimiento (fase 2)",last:"Última carta de movimiento",see:"Ver en el tablero",hide:"Ocultar",unk:"Toca barajar: no se sabe la siguiente",leg:"En el tablero: rojo = por dónde pasan los caballeros y dónde dispara el arquero; flechas amarillas = aldeanos.",
+es:{steps:["Carta","Dragón","Aldea"],do:{choose:"Elige una carta: te da PA (puntos de acción) y a veces un poder. Si la descartas, 2 PA.",act:"Gasta los PA: toca una casilla iluminada para moverte o usa los botones. Cuando acabes, toca el botón de abajo.",board:"La aldea responde: salen aldeanos, caminan, avanzan los caballeros y dispara el arquero.",end:"Mira lo que ha pasado y pasa el turno.",wait:"Espera: juega otra persona."},kp:"Guardián · siempre activo",it:"Objeto · una vez",deckT:"La baraja de movimiento (52 cartas)",deck:["Aldeanos en el tablero después de la carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección de los aldeanos: 13 cartas de cada (↑ ↓ ← →).","Camino de caballeros y arquero: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas hacen que los aldeanos reparen la casilla donde paran.","Cuando se acaba, se barajan las ya usadas."],next:"Siguiente movimiento (fase 2)",last:"Última carta de movimiento",see:"Ver en el tablero",hide:"Ocultar",unk:"Toca barajar: no se sabe la siguiente",leg:"En el tablero: rojo = por dónde pasan los caballeros y dónde dispara el arquero; flechas amarillas = aldeanos.",
  how:"Cómo se mueve cada figura",
  m:[["Dragón","Una casilla en cruz por cada PA. No puede salir por el borde (salvo con el Trasno). Puede estar en la misma casilla que otros."],
  ["Aldeanos","Todos dan un paso en la misma dirección (la de la carta). Varios pueden estar en la misma casilla y entonces se mueven juntos. Si salen por un borde, entran por el contrario."],
  ["Caballeros","Hacen el camino de la carta (1 a 3 pasos) y salen por el borde contrario si hace falta. Si pasan por la casilla del dragón, golpe. Reparan las casas quemadas por donde pasan."],
  ["Arquero","Hace el mismo camino y dispara en toda la fila o columna según su último paso (↑↓ columna, ←→ fila). No hiere al dragón si está en su misma casilla."],
  ["El Martillón","Aparece con el primer golpe. Después de los caballeros saca su propia carta y hace ese camino."]]},
-ca:{next:"Següent moviment (fase 2)",last:"Última carta de moviment",see:"Mostra al tauler",hide:"Amaga",unk:"Toca remenar: no se sap la següent",leg:"Al tauler: vermell = per on passen els cavallers i on dispara l'arquer; fletxes grogues = pagesos.",
+ca:{steps:["Carta","Drac","Poble"],do:{choose:"Tria una carta: et dona PA (punts d'acció) i de vegades un poder. Si la descartes, 2 PA.",act:"Gasta els PA: toca una casella il·luminada per moure't o fes servir els botons. Quan acabis, toca el botó de sota.",board:"El poble respon: surten pagesos, caminen, avancen els cavallers i dispara l'arquer.",end:"Mira què ha passat i passa el torn.",wait:"Espera: juga una altra persona."},kp:"Guardià · sempre actiu",it:"Objecte · un cop",deckT:"La baralla de moviment (52 cartes)",deck:["Pagesos al tauler després de la carta: 0 (4 cartes), 1 (8), 2 (16), 3 (16), 4 (8).","Direcció dels pagesos: 13 cartes de cada (↑ ↓ ← →).","Camí de cavallers i arquer: 1 pas (18 cartes), 2 passos (17), 3 passos (17).","10 cartes fan que els pagesos reparin la casella on s'aturen.","Quan s'acaba, es remenen les ja usades."],next:"Següent moviment (fase 2)",last:"Última carta de moviment",see:"Mostra al tauler",hide:"Amaga",unk:"Toca remenar: no se sap la següent",leg:"Al tauler: vermell = per on passen els cavallers i on dispara l'arquer; fletxes grogues = pagesos.",
  how:"Com es mou cada figura",
  m:[["Drac","Una casella en creu per cada PA. No pot sortir per la vora (llevat del Trasno). Pot estar a la mateixa casella que altres."],
  ["Pagesos","Tots fan un pas en la mateixa direcció (la de la carta). N'hi pot haver diversos a la mateixa casella i llavors es mouen junts. Si surten per una vora, entren per la contrària."],
  ["Cavallers","Fan el camí de la carta (1 a 3 passos) i surten per la vora contrària si cal. Si passen per la casella del drac, cop. Reparen les cases cremades per on passen."],
  ["Arquer","Fa el mateix camí i dispara a tota la fila o columna segons el darrer pas (↑↓ columna, ←→ fila). No fereix el drac si és a la seva mateixa casella."],
  ["El Martellot","Apareix amb el primer cop. Després dels cavallers treu la seva pròpia carta i fa aquell camí."]]},
-eu:{next:"Hurrengo mugimendua (2. fasea)",last:"Azken mugimendu-karta",see:"Taulan ikusi",hide:"Ezkutatu",unk:"Nahastu behar da: ez dakigu hurrengoa",leg:"Taulan: gorria = zaldunak nondik pasatzen diren eta arkulariak non jaurtitzen duen; gezi horiak = nekazariak.",
+eu:{steps:["Karta","Herensugea","Herria"],do:{choose:"Aukeratu karta bat: EP (ekintza-puntuak) eta batzuetan botere bat ematen dizu. Baztertzen baduzu, 2 EP.",act:"Gastatu EPak: ukitu lauki argiztatu bat mugitzeko edo erabili botoiak. Amaitzean, ukitu beheko botoia.",board:"Herriak erantzuten du: nekazariak ateratzen dira, ibiltzen dira, zaldunak aurreratzen dira eta arkulariak jaurtitzen du.",end:"Begiratu zer gertatu den eta pasa txanda.",wait:"Itxaron: beste bat ari da jokatzen."},kp:"Zaindaria · beti aktibo",it:"Objektua · behin",deckT:"Mugimendu-sorta (52 karta)",deck:["Nekazariak taulan kartaren ondoren: 0 (4 karta), 1 (8), 2 (16), 3 (16), 4 (8).","Nekazarien norabidea: 13 karta bakoitzeko (↑ ↓ ← →).","Zaldunen eta arkulariaren bidea: urrats 1 (18 karta), 2 urrats (17), 3 urrats (17).","10 kartak nekazariek gelditzen diren laukia konpontzea eragiten dute.","Amaitzean, erabilitakoak nahasten dira."],next:"Hurrengo mugimendua (2. fasea)",last:"Azken mugimendu-karta",see:"Taulan ikusi",hide:"Ezkutatu",unk:"Nahastu behar da: ez dakigu hurrengoa",leg:"Taulan: gorria = zaldunak nondik pasatzen diren eta arkulariak non jaurtitzen duen; gezi horiak = nekazariak.",
  how:"Nola mugitzen den pieza bakoitza",
  m:[["Herensugea","Gurutzean lauki bat EP bakoitzeko. Ezin da ertzetik irten (Trasnorekin izan ezik). Beste batzuen lauki berean egon daiteke."],
  ["Nekazariak","Denek urrats bat ematen dute norabide berean (kartarena). Hainbat egon daitezke lauki berean, eta orduan elkarrekin mugitzen dira. Ertz batetik irtenez gero, kontrakotik sartzen dira."],
@@ -914,7 +921,7 @@ function ruleDiag(kind){const S=30,cell=(r,c,f)=>`<rect x="${c*S}" y="${r*S}" wi
   for(let i=0;i<25;i++)g+=cell(Math.floor(i/5),i%5,bg[i]);
   const mk=['7a2a0a','2e7d32','c98a00','c0281c','8b1d14'].map(c=>`<marker id="rh${c}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#${c}"/></marker>`).join('');
   return `<svg class="rdg" viewBox="-14 -2 ${5*S+28} ${5*S+4}"><defs>${mk}</defs>${g}${top}</svg>`}
-function showRules(){const R=$('rulesM');R.hidden=false;R.innerHTML=`<div class="card"><div class="mhead"><h2>${esc(L.rules)}</h2><button class="go" data-o="closeR">${esc(L.close)}</button></div><ul>${L.R.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><h3 class="rh">${esc(MVX[lang].how)}</h3><div class="rmv">${MVX[lang].m.map(([t,d],i)=>`<div class="rmi">${ruleDiag(i)}<div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('')}</div></div>`}
+function showRules(){const R=$('rulesM');R.hidden=false;R.innerHTML=`<div class="card"><div class="mhead"><h2>${esc(L.rules)}</h2><button class="go" data-o="closeR">${esc(L.close)}</button></div><ul>${L.R.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><h3 class="rh">${esc(MVX[lang].how)}</h3><div class="rmv">${MVX[lang].m.map(([t,d],i)=>`<div class="rmi">${ruleDiag(i)}<div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('')}</div><h3 class="rh">${esc(MVX[lang].deckT)}</h3><ul>${MVX[lang].deck.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`}
 function showOv(P){
   const ov=$('ov'),C=$('ovCard');ov.hidden=false;
   if(screen==='setup'||screen==='lobby'){ov.hidden=true;renderMenu();return}

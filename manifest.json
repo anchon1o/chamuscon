@@ -1,0 +1,16 @@
+{
+  "name": "Chamuscón",
+  "short_name": "Chamuscón",
+  "description": "Xogo de mesa cooperativo: queimade a aldea xuntos.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1b120a",
+  "theme_color": "#2e5a26",
+  "lang": "gl",
+  "icons": [
+    {"src": "assets/interface/icona-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "assets/interface/icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

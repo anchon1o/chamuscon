@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2e5a26">
+<link rel="apple-touch-icon" href="assets/interface/icona-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chamuscón">
 <title>Chamuscón</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
@@ -180,6 +185,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulatio
 .sumg b{display:block;font-size:18px;color:#b3460c;line-height:1.2}.sumg span{font-size:10.5px;line-height:1.15;display:block}
 .ov .card h2{margin:0 0 4px}.ov .card p{margin:4px 0}
 .cause{font-weight:700;color:#8b1d14}.tip{font-size:14px;background:#fff7e4;border-radius:10px;padding:8px}.endb{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.contb{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,138,31,.15);border:2px solid var(--fire);border-radius:12px;padding:8px 10px;margin:0 0 10px;color:var(--ink)}
+.acts button.undo{background:#3a2a1a;border-color:#8a6a40;color:var(--ink)}.take{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink2);margin-top:6px}
 .mvh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .mov button.peek{font:inherit;font-size:12px;background:#3a2a1a;color:var(--ink);border:1px solid #6b4a2a;border-radius:8px;padding:4px 8px;min-height:30px;cursor:pointer;white-space:nowrap}
 .mov.pv{border:1px solid rgba(255,80,60,.55)}.mov .lg{margin:2px 0 0;font-size:12px;color:var(--ink2);line-height:1.3}
@@ -465,6 +472,7 @@ function makeActs(){const a=[];const add=(k,n)=>{for(let i=0;i<n;i++)a.push({k})
 
 /* ================= ESTADO ================= */
 let lastPk='',online=null,lobby=null,starting=false,sb=null,chan=null,pollT=null,pushing=false,lastSent='',myName=store.get('cham-name',''),codeIn='',lastCode=store.get('cham-last','');
+let undoS=[],stableS=null,stableP='',lastRemoteAt=Date.now();
 let kpOpen=window.innerWidth>=900,G=null,mode=null,busy=false,pid=1,nPlayers=1,screen='setup',bannerRes=null,hint='';
 const fx={anims:[],parts:[],lines:[],wraps:[],big:'',bigT:0,shake:0,red:0,size:60};
 const cp=()=>G.players[G.cur];
@@ -490,7 +498,7 @@ function buildGame(np,names){
   return G;
 }
 const pname=P=>P.name||`${L.player} ${P.n}`;
-const myTurn=()=>!online||(G&&!G.over&&G.players[G.cur].seat===online.seat);
+const myTurn=()=>!online||(G&&!G.over&&(G.players[G.cur].seat===online.seat||(G.proxy&&G.proxy.cur===G.cur&&G.proxy.seat===online.seat)));
 function drawMov(){if(!G.mov.length){G.mov=shuffle(G.movDisc);G.movDisc=[]}const c=G.mov.pop();G.movDisc.push(c);G.lastMov=c;return c}
 
 async function startTurn(first){
@@ -617,7 +625,7 @@ async function walkKnight(k,path){
 }
 
 /* ---- Accións do xogador ---- */
-async function nextTurn(){if(!myTurn())return;G.cur=(G.cur+1)%G.players.length;if(online){G.phase='start';await forcePush();ui();if(myTurn())startTurn(false);return}startTurn(false)}
+async function nextTurn(){if(!myTurn())return;G.proxy=null;G.cur=(G.cur+1)%G.players.length;if(online){G.phase='start';await forcePush();ui();if(myTurn())startTurn(false);return}startTurn(false)}
 function playCard(i,discard){
   if(!myTurn())return;
   if(busy||G.phase!=='choose')return;const P=cp(),c=P.hand.splice(i,1)[0];
@@ -863,6 +871,9 @@ cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect();const x=(e.cl
 function ui(){
   const S=$('side');
   document.body.classList.toggle('ingame',!!G);
+  if(G&&!online&&!G.tut){if(G.over)store.set('cham-save','');else if(!busy&&(G.phase==='choose'||G.phase==='act'))store.set('cham-save',JSON.stringify({G,n:nPlayers}))}
+  if(G&&G.phase==='act'&&!busy&&!online){const cur=JSON.stringify(G),pk=G.cur+'|'+(G.rounds||0);if(stableS&&cur!==stableS&&stableP===pk){undoS.push(stableS);if(undoS.length>25)undoS.shift()}stableS=cur;stableP=pk}
+  else if(G&&G.phase!=='act'){undoS=[];stableS=null}
   if(!G){S.innerHTML=`<p class="lab">${esc(L.goal)}</p>`;return}
   vbanner();
   const P=cp(),D=G.dr,ph=G.phase==='choose'||G.phase==='act'?L.phase1:G.phase==='board'?L.phase2:L.phaseEnd;
@@ -884,7 +895,7 @@ function ui(){
     <div class="stat"><small>${ic(1)} ${L.belly}</small><div class="belly">${belly}</div></div>
     <div class="stat"><small>${ic(2)} ${L.void}</small><b>${G.voidN}</b></div>
   </div>
-  ${!mine&&!G.over?`<p class="wait">${esc(fm(L.waitTurn,{p:pname(P)}))}</p>`:''}
+  ${!mine&&!G.over?`<p class="wait">${esc(fm(L.waitTurn,{p:pname(P)}))}</p>${online&&G.phase!=='board'&&Date.now()-lastRemoteAt>45000?`<div class="take"><span>${esc(fm(MVX[lang].takeD,{p:pname(P)}))}</span><button class="go2" data-a="take">${esc(fm(MVX[lang].take,{p:pname(P)}))}</button></div>`:''}`:''}
   ${mine&&G.phase==='choose'?`<div><p class="lab">${L.hand}</p><div class="hand">${P.hand.map((c,i)=>`<div class="ac">${c.k in ARTF?`<img class="art2" src="${AP}cartas/${ARTF[c.k]}.webp" ${FB} alt="">`:ART[c.k]()}<span class="nm">${esc(cn(c.k))}</span><span class="apb">${CARDS[c.k].ap} ${L.ap}</span><span class="ds">${esc(CARDS[c.k].d[lang].replace(/^\d+ (PA|EP)\. ?/,''))}</span>
      <div class="row"><button class="play" data-play="${i}" ${busy?'disabled':''}>${L.play}</button><button class="disc" data-disc="${i}" ${busy?'disabled':''}>${L.discard}</button></div></div>`).join('')}</div></div>`:''}
   ${mine&&G.phase==='act'?`<div class="acts">
@@ -896,6 +907,7 @@ function ui(){
     ${btn('burrow',L.burrow,t.t==='tunnel'&&G.ap>=1&&!mode,1)}
     ${btn('hide',L.hide,t.t==='mountain'&&!mode&&(P.keeper.id==='frade'||G.ap>=1),P.keeper.id==='frade'?0:1)}
     ${P.ready&&!G.itemUsed&&!mode?`<button class="itm" data-a="item" ${act?'':'disabled'}><img class="ico" src="${AP}obxectos/${P.item.id}.webp" alt=""><span>${esc(L.use)}: ${esc(P.item.n[lang])}</span></button>`:''}
+    ${G.apr&&undoS.length&&!mode&&act?`<button class="undo" data-a="undo"><span>↶ ${esc(MVX[lang].undo)}</span></button>`:''}
     ${mode?`<button class="end" data-a="cancel">${L.cancel}</button>`:btn('end',L.end,true)}
   </div>`:''}
   ${mine&&G.phase==='end'&&!G.over?`<div class="acts"><button class="end" data-a="next">${L.next}</button></div>`:''}
@@ -918,10 +930,11 @@ $('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
   if(b.dataset.play!=null)return playCard(+b.dataset.play,false);
   if(b.dataset.disc!=null)return playCard(+b.dataset.disc,true);
   if(b.dataset.sp)return special(b.dataset.sp);
-  const a=b.dataset.a;if(a==='item')return useItem();if(a==='cancel'){mode=null;return ui()}if(a==='next')return nextTurn();if(a==='peek'){peek=!peek;store.set('cham-peek',peek?'1':'0');return ui()}doAct(a)});
+  const a=b.dataset.a;if(a==='item')return useItem();if(a==='cancel'){mode=null;return ui()}if(a==='next')return nextTurn();if(a==='undo'){if(busy||!undoS.length)return;G=JSON.parse(undoS.pop());stableS=JSON.stringify(G);mode=null;snd(330,.08);return ui()}if(a==='take')return takeOver();if(a==='peek'){peek=!peek;store.set('cham-peek',peek?'1':'0');return ui()}doAct(a)});
 
 /* ================= OVERLAY ================= */
 let menuTab='local',mFlags=false;
+function savedGame(){try{const v=JSON.parse(store.get('cham-save','')||'null');return v&&v.G&&!v.G.over&&v.G.tiles?v:null}catch(e){return null}}
 function renderMenu(){
   const M=$('menu');M.hidden=false;let body;
   if(screen==='lobby'){const pl=(lobby&&lobby.players)||[];body=`<div class="pan"><p>${esc(L.share)}</p><p class="code">${esc(online.code)}</p>
@@ -929,6 +942,7 @@ function renderMenu(){
    ${online.seat===0?`<button class="go" data-o="ostart" ${pl.length<2?'disabled':''}>${esc(L.startOnline)}</button>${pl.length<2?`<p class="small">${esc(L.need2)}</p>`:''}`:`<p>${esc(L.waitHost)}</p>`}
    <button class="go2" data-o="leave">${esc(L.leave)}</button></div>`}
   else body=`<p class="mgoal">${esc(L.goal)}</p>
+   ${savedGame()?`<div class="contb"><span>${esc(MVX[lang].contD)}</span><button class="go" data-o="cont">${esc(MVX[lang].cont)}</button></div>`:''}
    <button class="aprt ${apr?'on':''}" data-o="apr"><span class="sw"></span><span><b>${esc(MVX[lang].apr)}</b><small>${esc(MVX[lang].aprD)}</small></span></button>
    <div class="tabs"><button data-tab="local" class="${menuTab==='local'?'on':''}">${esc(L.tabL)}</button><button data-tab="online" class="${menuTab==='online'?'on':''}">${esc(L.tabO)}</button></div>
    ${menuTab==='local'?`<div class="pan"><p><b>${esc(L.players)}</b></p><div class="nums">${[1,2,3,4,5,6].map(n=>`<button data-n="${n}" class="${n===nPlayers?'on':''}">${n}</button>`).join('')}</div><p class="small">${esc(L.solo)}</p><button class="go" data-o="start">${esc(L.start)}</button></div>`
@@ -942,28 +956,28 @@ function renderMenu(){
 }
 
 const MVX={
-gl:{more:"Máis información",sum:{rounds:"Rondas",tiles:"Cadros queimados",cots:"Casas queimadas",eat:"Aldeáns comidos",hits:"Golpes recibidos",menu:"Menú",replay:"Xogar outra vez",causeK:"Un cabaleiro golpeou ao dragón coa barriga baleira.",causeA:"O arqueiro acertou ao dragón coa barriga baleira.",tipT:"Consello",tip:"Come aldeáns para encher a barriga: é a túa vida. Sen barriga, un golpe máis e entra en rabia."},apr:"Modo aprendiz",aprD:"Ves no taboleiro o seguinte movemento da aldea. Sen el xógase como no xogo de mesa: a carta non se ve ata que sae.",team:"Cartas do equipo",steps:["Carta","Dragón","Aldea"],do:{choose:"Escolle unha carta: dáche PA (puntos de acción) e ás veces un poder. Se a descartas, 2 PA.",act:"Gasta os PA: toca un cadro iluminado para moverte ou usa os botóns. Cando remates, toca o botón de abaixo.",board:"A aldea responde: saen aldeáns, camiñan, avanzan os cabaleiros e dispara o arqueiro.",end:"Mira o que pasou e pasa a quenda.",wait:"Agarda: xoga outra persoa."},kp:"Gardián · sempre activo",it:"Obxecto · unha vez",deckT:"A baralla de movemento (52 cartas)",deck:["Aldeáns no taboleiro despois da carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección dos aldeáns: 13 cartas de cada (↑ ↓ ← →).","Camiño de cabaleiros e arqueiro: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas fan que os aldeáns arranxen o cadro onde paran.","Cando se acaba, barállanse as xa usadas."],next:"Seguinte movemento (fase 2)",last:"Última carta de movemento",see:"Ver no taboleiro",hide:"Agochar",unk:"Toca barallar: non se sabe a seguinte",leg:"No taboleiro: vermello = por onde pasan os cabaleiros e onde dispara o arqueiro; frechas amarelas = aldeáns; morado = O Martelón.",
+gl:{cont:"Continuar partida",contD:"Tes unha partida a medias.",undo:"Desfacer",take:"Xogar esta quenda por {p}",takeD:"{p} leva un anaco sen xogar.",more:"Máis información",sum:{rounds:"Rondas",tiles:"Cadros queimados",cots:"Casas queimadas",eat:"Aldeáns comidos",hits:"Golpes recibidos",menu:"Menú",replay:"Xogar outra vez",causeK:"Un cabaleiro golpeou ao dragón coa barriga baleira.",causeA:"O arqueiro acertou ao dragón coa barriga baleira.",tipT:"Consello",tip:"Come aldeáns para encher a barriga: é a túa vida. Sen barriga, un golpe máis e entra en rabia."},apr:"Modo aprendiz",aprD:"Ves no taboleiro o seguinte movemento da aldea. Sen el xógase como no xogo de mesa: a carta non se ve ata que sae.",team:"Cartas do equipo",steps:["Carta","Dragón","Aldea"],do:{choose:"Escolle unha carta: dáche PA (puntos de acción) e ás veces un poder. Se a descartas, 2 PA.",act:"Gasta os PA: toca un cadro iluminado para moverte ou usa os botóns. Cando remates, toca o botón de abaixo.",board:"A aldea responde: saen aldeáns, camiñan, avanzan os cabaleiros e dispara o arqueiro.",end:"Mira o que pasou e pasa a quenda.",wait:"Agarda: xoga outra persoa."},kp:"Gardián · sempre activo",it:"Obxecto · unha vez",deckT:"A baralla de movemento (52 cartas)",deck:["Aldeáns no taboleiro despois da carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección dos aldeáns: 13 cartas de cada (↑ ↓ ← →).","Camiño de cabaleiros e arqueiro: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas fan que os aldeáns arranxen o cadro onde paran.","Cando se acaba, barállanse as xa usadas."],next:"Seguinte movemento (fase 2)",last:"Última carta de movemento",see:"Ver no taboleiro",hide:"Agochar",unk:"Toca barallar: non se sabe a seguinte",leg:"No taboleiro: vermello = por onde pasan os cabaleiros e onde dispara o arqueiro; frechas amarelas = aldeáns; morado = O Martelón.",
  how:"Como se move cada figura",
  m:[["Dragón","Un cadro en cruz por cada PA. Non pode saír polo bordo (agás co Trasno). Pode estar no mesmo cadro ca outros."],
  ["Aldeáns","Todos dan un paso na mesma dirección (a da carta). Varios poden estar no mesmo cadro e entón móvense xuntos. Se saen por un bordo, entran polo contrario."],
  ["Cabaleiros","Fan o camiño da carta (1 a 3 pasos) e saen polo bordo contrario se cómpre. Se pasan polo cadro do dragón, golpe. Arranxan as casas queimadas por onde pasan."],
  ["Arqueiro","Fai o mesmo camiño e dispara en toda a fila ou columna segundo o seu último paso (↑↓ columna, ←→ fila). Non fere ao dragón se está no seu mesmo cadro."],
  ["O Martelón","Aparece ao primeiro golpe. Despois dos cabaleiros saca a súa propia carta e fai ese camiño."]]},
-es:{more:"Más información",sum:{rounds:"Rondas",tiles:"Casillas quemadas",cots:"Casas quemadas",eat:"Aldeanos comidos",hits:"Golpes recibidos",menu:"Menú",replay:"Jugar otra vez",causeK:"Un caballero golpeó al dragón con la barriga vacía.",causeA:"El arquero acertó al dragón con la barriga vacía.",tipT:"Consejo",tip:"Come aldeanos para llenar la barriga: es tu vida. Sin barriga, un golpe más y entra en rabia."},apr:"Modo aprendiz",aprD:"Ves en el tablero el siguiente movimiento de la aldea. Sin él se juega como en el juego de mesa: la carta no se ve hasta que sale.",team:"Cartas del equipo",steps:["Carta","Dragón","Aldea"],do:{choose:"Elige una carta: te da PA (puntos de acción) y a veces un poder. Si la descartas, 2 PA.",act:"Gasta los PA: toca una casilla iluminada para moverte o usa los botones. Cuando acabes, toca el botón de abajo.",board:"La aldea responde: salen aldeanos, caminan, avanzan los caballeros y dispara el arquero.",end:"Mira lo que ha pasado y pasa el turno.",wait:"Espera: juega otra persona."},kp:"Guardián · siempre activo",it:"Objeto · una vez",deckT:"La baraja de movimiento (52 cartas)",deck:["Aldeanos en el tablero después de la carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección de los aldeanos: 13 cartas de cada (↑ ↓ ← →).","Camino de caballeros y arquero: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas hacen que los aldeanos reparen la casilla donde paran.","Cuando se acaba, se barajan las ya usadas."],next:"Siguiente movimiento (fase 2)",last:"Última carta de movimiento",see:"Ver en el tablero",hide:"Ocultar",unk:"Toca barajar: no se sabe la siguiente",leg:"En el tablero: rojo = por dónde pasan los caballeros y dónde dispara el arquero; flechas amarillas = aldeanos; morado = el Martillón.",
+es:{cont:"Continuar partida",contD:"Tienes una partida a medias.",undo:"Deshacer",take:"Jugar este turno por {p}",takeD:"{p} lleva un rato sin jugar.",more:"Más información",sum:{rounds:"Rondas",tiles:"Casillas quemadas",cots:"Casas quemadas",eat:"Aldeanos comidos",hits:"Golpes recibidos",menu:"Menú",replay:"Jugar otra vez",causeK:"Un caballero golpeó al dragón con la barriga vacía.",causeA:"El arquero acertó al dragón con la barriga vacía.",tipT:"Consejo",tip:"Come aldeanos para llenar la barriga: es tu vida. Sin barriga, un golpe más y entra en rabia."},apr:"Modo aprendiz",aprD:"Ves en el tablero el siguiente movimiento de la aldea. Sin él se juega como en el juego de mesa: la carta no se ve hasta que sale.",team:"Cartas del equipo",steps:["Carta","Dragón","Aldea"],do:{choose:"Elige una carta: te da PA (puntos de acción) y a veces un poder. Si la descartas, 2 PA.",act:"Gasta los PA: toca una casilla iluminada para moverte o usa los botones. Cuando acabes, toca el botón de abajo.",board:"La aldea responde: salen aldeanos, caminan, avanzan los caballeros y dispara el arquero.",end:"Mira lo que ha pasado y pasa el turno.",wait:"Espera: juega otra persona."},kp:"Guardián · siempre activo",it:"Objeto · una vez",deckT:"La baraja de movimiento (52 cartas)",deck:["Aldeanos en el tablero después de la carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección de los aldeanos: 13 cartas de cada (↑ ↓ ← →).","Camino de caballeros y arquero: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas hacen que los aldeanos reparen la casilla donde paran.","Cuando se acaba, se barajan las ya usadas."],next:"Siguiente movimiento (fase 2)",last:"Última carta de movimiento",see:"Ver en el tablero",hide:"Ocultar",unk:"Toca barajar: no se sabe la siguiente",leg:"En el tablero: rojo = por dónde pasan los caballeros y dónde dispara el arquero; flechas amarillas = aldeanos; morado = el Martillón.",
  how:"Cómo se mueve cada figura",
  m:[["Dragón","Una casilla en cruz por cada PA. No puede salir por el borde (salvo con el Trasno). Puede estar en la misma casilla que otros."],
  ["Aldeanos","Todos dan un paso en la misma dirección (la de la carta). Varios pueden estar en la misma casilla y entonces se mueven juntos. Si salen por un borde, entran por el contrario."],
  ["Caballeros","Hacen el camino de la carta (1 a 3 pasos) y salen por el borde contrario si hace falta. Si pasan por la casilla del dragón, golpe. Reparan las casas quemadas por donde pasan."],
  ["Arquero","Hace el mismo camino y dispara en toda la fila o columna según su último paso (↑↓ columna, ←→ fila). No hiere al dragón si está en su misma casilla."],
  ["El Martillón","Aparece con el primer golpe. Después de los caballeros saca su propia carta y hace ese camino."]]},
-ca:{més:"",more:"Més informació",sum:{rounds:"Rondes",tiles:"Caselles cremades",cots:"Cases cremades",eat:"Pagesos menjats",hits:"Cops rebuts",menu:"Menú",replay:"Torna a jugar",causeK:"Un cavaller ha colpejat el drac amb la panxa buida.",causeA:"L'arquer ha encertat el drac amb la panxa buida.",tipT:"Consell",tip:"Menja pagesos per omplir la panxa: és la teva vida. Sense panxa, un cop més i entra en ràbia."},apr:"Mode aprenent",aprD:"Veus al tauler el següent moviment del poble. Sense ell es juga com al joc de taula: la carta no es veu fins que surt.",team:"Cartes de l'equip",steps:["Carta","Drac","Poble"],do:{choose:"Tria una carta: et dona PA (punts d'acció) i de vegades un poder. Si la descartes, 2 PA.",act:"Gasta els PA: toca una casella il·luminada per moure't o fes servir els botons. Quan acabis, toca el botó de sota.",board:"El poble respon: surten pagesos, caminen, avancen els cavallers i dispara l'arquer.",end:"Mira què ha passat i passa el torn.",wait:"Espera: juga una altra persona."},kp:"Guardià · sempre actiu",it:"Objecte · un cop",deckT:"La baralla de moviment (52 cartes)",deck:["Pagesos al tauler després de la carta: 0 (4 cartes), 1 (8), 2 (16), 3 (16), 4 (8).","Direcció dels pagesos: 13 cartes de cada (↑ ↓ ← →).","Camí de cavallers i arquer: 1 pas (18 cartes), 2 passos (17), 3 passos (17).","10 cartes fan que els pagesos reparin la casella on s'aturen.","Quan s'acaba, es remenen les ja usades."],next:"Següent moviment (fase 2)",last:"Última carta de moviment",see:"Mostra al tauler",hide:"Amaga",unk:"Toca remenar: no se sap la següent",leg:"Al tauler: vermell = per on passen els cavallers i on dispara l'arquer; fletxes grogues = pagesos; lila = el Martellot.",
+ca:{cont:"Continua la partida",contD:"Tens una partida a mitges.",undo:"Desfés",take:"Juga aquest torn per {p}",takeD:"{p} fa estona que no juga.",more:"Més informació",sum:{rounds:"Rondes",tiles:"Caselles cremades",cots:"Cases cremades",eat:"Pagesos menjats",hits:"Cops rebuts",menu:"Menú",replay:"Torna a jugar",causeK:"Un cavaller ha colpejat el drac amb la panxa buida.",causeA:"L'arquer ha encertat el drac amb la panxa buida.",tipT:"Consell",tip:"Menja pagesos per omplir la panxa: és la teva vida. Sense panxa, un cop més i entra en ràbia."},apr:"Mode aprenent",aprD:"Veus al tauler el següent moviment del poble. Sense ell es juga com al joc de taula: la carta no es veu fins que surt.",team:"Cartes de l'equip",steps:["Carta","Drac","Poble"],do:{choose:"Tria una carta: et dona PA (punts d'acció) i de vegades un poder. Si la descartes, 2 PA.",act:"Gasta els PA: toca una casella il·luminada per moure't o fes servir els botons. Quan acabis, toca el botó de sota.",board:"El poble respon: surten pagesos, caminen, avancen els cavallers i dispara l'arquer.",end:"Mira què ha passat i passa el torn.",wait:"Espera: juga una altra persona."},kp:"Guardià · sempre actiu",it:"Objecte · un cop",deckT:"La baralla de moviment (52 cartes)",deck:["Pagesos al tauler després de la carta: 0 (4 cartes), 1 (8), 2 (16), 3 (16), 4 (8).","Direcció dels pagesos: 13 cartes de cada (↑ ↓ ← →).","Camí de cavallers i arquer: 1 pas (18 cartes), 2 passos (17), 3 passos (17).","10 cartes fan que els pagesos reparin la casella on s'aturen.","Quan s'acaba, es remenen les ja usades."],next:"Següent moviment (fase 2)",last:"Última carta de moviment",see:"Mostra al tauler",hide:"Amaga",unk:"Toca remenar: no se sap la següent",leg:"Al tauler: vermell = per on passen els cavallers i on dispara l'arquer; fletxes grogues = pagesos; lila = el Martellot.",
  how:"Com es mou cada figura",
  m:[["Drac","Una casella en creu per cada PA. No pot sortir per la vora (llevat del Trasno). Pot estar a la mateixa casella que altres."],
  ["Pagesos","Tots fan un pas en la mateixa direcció (la de la carta). N'hi pot haver diversos a la mateixa casella i llavors es mouen junts. Si surten per una vora, entren per la contrària."],
  ["Cavallers","Fan el camí de la carta (1 a 3 passos) i surten per la vora contrària si cal. Si passen per la casella del drac, cop. Reparen les cases cremades per on passen."],
  ["Arquer","Fa el mateix camí i dispara a tota la fila o columna segons el darrer pas (↑↓ columna, ←→ fila). No fereix el drac si és a la seva mateixa casella."],
  ["El Martellot","Apareix amb el primer cop. Després dels cavallers treu la seva pròpia carta i fa aquell camí."]]},
-eu:{more:"Informazio gehiago",sum:{rounds:"Txandak",tiles:"Lauki erreak",cots:"Etxe erreak",eat:"Jandako nekazariak",hits:"Jasotako kolpeak",menu:"Menua",replay:"Berriro jokatu",causeK:"Zaldun batek herensugea jo du sabela hutsik zuela.",causeA:"Arkulariak herensugea jo du sabela hutsik zuela.",tipT:"Aholkua",tip:"Jan nekazariak sabela betetzeko: zure bizia da. Sabelik gabe, kolpe bat gehiago eta amorratu egiten da."},apr:"Ikasle modua",aprD:"Herriaren hurrengo mugimendua taulan ikusten duzu. Gabe, mahai-jokoan bezala jokatzen da: karta ez da ikusten atera arte.",team:"Taldearen kartak",steps:["Karta","Herensugea","Herria"],do:{choose:"Aukeratu karta bat: EP (ekintza-puntuak) eta batzuetan botere bat ematen dizu. Baztertzen baduzu, 2 EP.",act:"Gastatu EPak: ukitu lauki argiztatu bat mugitzeko edo erabili botoiak. Amaitzean, ukitu beheko botoia.",board:"Herriak erantzuten du: nekazariak ateratzen dira, ibiltzen dira, zaldunak aurreratzen dira eta arkulariak jaurtitzen du.",end:"Begiratu zer gertatu den eta pasa txanda.",wait:"Itxaron: beste bat ari da jokatzen."},kp:"Zaindaria · beti aktibo",it:"Objektua · behin",deckT:"Mugimendu-sorta (52 karta)",deck:["Nekazariak taulan kartaren ondoren: 0 (4 karta), 1 (8), 2 (16), 3 (16), 4 (8).","Nekazarien norabidea: 13 karta bakoitzeko (↑ ↓ ← →).","Zaldunen eta arkulariaren bidea: urrats 1 (18 karta), 2 urrats (17), 3 urrats (17).","10 kartak nekazariek gelditzen diren laukia konpontzea eragiten dute.","Amaitzean, erabilitakoak nahasten dira."],next:"Hurrengo mugimendua (2. fasea)",last:"Azken mugimendu-karta",see:"Taulan ikusi",hide:"Ezkutatu",unk:"Nahastu behar da: ez dakigu hurrengoa",leg:"Taulan: gorria = zaldunak nondik pasatzen diren eta arkulariak non jaurtitzen duen; gezi horiak = nekazariak; morea = Mailukaria.",
+eu:{cont:"Jarraitu partida",contD:"Partida bat erdizka duzu.",undo:"Desegin",take:"Jokatu txanda hau {p}(r)en ordez",takeD:"{p} aspaldi ez da jokatzen ari.",more:"Informazio gehiago",sum:{rounds:"Txandak",tiles:"Lauki erreak",cots:"Etxe erreak",eat:"Jandako nekazariak",hits:"Jasotako kolpeak",menu:"Menua",replay:"Berriro jokatu",causeK:"Zaldun batek herensugea jo du sabela hutsik zuela.",causeA:"Arkulariak herensugea jo du sabela hutsik zuela.",tipT:"Aholkua",tip:"Jan nekazariak sabela betetzeko: zure bizia da. Sabelik gabe, kolpe bat gehiago eta amorratu egiten da."},apr:"Ikasle modua",aprD:"Herriaren hurrengo mugimendua taulan ikusten duzu. Gabe, mahai-jokoan bezala jokatzen da: karta ez da ikusten atera arte.",team:"Taldearen kartak",steps:["Karta","Herensugea","Herria"],do:{choose:"Aukeratu karta bat: EP (ekintza-puntuak) eta batzuetan botere bat ematen dizu. Baztertzen baduzu, 2 EP.",act:"Gastatu EPak: ukitu lauki argiztatu bat mugitzeko edo erabili botoiak. Amaitzean, ukitu beheko botoia.",board:"Herriak erantzuten du: nekazariak ateratzen dira, ibiltzen dira, zaldunak aurreratzen dira eta arkulariak jaurtitzen du.",end:"Begiratu zer gertatu den eta pasa txanda.",wait:"Itxaron: beste bat ari da jokatzen."},kp:"Zaindaria · beti aktibo",it:"Objektua · behin",deckT:"Mugimendu-sorta (52 karta)",deck:["Nekazariak taulan kartaren ondoren: 0 (4 karta), 1 (8), 2 (16), 3 (16), 4 (8).","Nekazarien norabidea: 13 karta bakoitzeko (↑ ↓ ← →).","Zaldunen eta arkulariaren bidea: urrats 1 (18 karta), 2 urrats (17), 3 urrats (17).","10 kartak nekazariek gelditzen diren laukia konpontzea eragiten dute.","Amaitzean, erabilitakoak nahasten dira."],next:"Hurrengo mugimendua (2. fasea)",last:"Azken mugimendu-karta",see:"Taulan ikusi",hide:"Ezkutatu",unk:"Nahastu behar da: ez dakigu hurrengoa",leg:"Taulan: gorria = zaldunak nondik pasatzen diren eta arkulariak non jaurtitzen duen; gezi horiak = nekazariak; morea = Mailukaria.",
  how:"Nola mugitzen den pieza bakoitza",
  m:[["Herensugea","Gurutzean lauki bat EP bakoitzeko. Ezin da ertzetik irten (Trasnorekin izan ezik). Beste batzuen lauki berean egon daiteke."],
  ["Nekazariak","Denek urrats bat ematen dute norabide berean (kartarena). Hainbat egon daitezke lauki berean, eta orduan elkarrekin mugitzen dira. Ertz batetik irtenez gero, kontrakotik sartzen dira."],
@@ -1034,6 +1048,7 @@ const ovClick=e=>{const b=e.target.closest('button');if(!b)return;snd(440,.06);
   if(b.dataset.o==='closeR'){$('rulesM').hidden=true;return}
   const o=b.dataset.o;
   if(o==='start'){$('menu').hidden=true;newGame()}
+  else if(o==='cont'){const sv=savedGame();if(!sv)return;G=sv.G;nPlayers=sv.n||G.players.length;busy=false;starting=false;mode=null;screen='play';$('menu').hidden=true;$('ov').hidden=true;tw.clear();ui()}
   else if(o==='replay'){$('ov').hidden=true;screen='play';newGame()}
   else if(o==='ready'){screen='play';$('ov').hidden=true;const r=bannerRes;bannerRes=null;r&&r()}
   else if(o==='again'||o==='leave'){leaveOnline();screen='setup';G=null;ui();showOv()}
@@ -1062,8 +1077,11 @@ async function goOnline(kind){
   }catch(e){err(L.errOnline)}
 }
 async function refetch(){if(!online)return;const r=await sb.from('cham_partidas').select('state,version').eq('code',online.code).single();if(!r.error&&r.data)onRemote(r.data,true)}
+async function takeOver(){if(!online||!G||myTurn()||G.phase==='board')return;G.proxy={cur:G.cur,seat:online.seat};busy=false;starting=false;
+  if(G.phase==='start'){await forcePush();startTurn(false)}else{await forcePush();ui()}}
+setInterval(()=>{if(online&&G&&!G.over&&!myTurn())ui()},5000);
 function onRemote(row,force){
-  if(!online||!row)return;if(!force&&row.version<=online.ver)return;online.ver=row.version;const st=row.state;
+  if(!online||!row)return;if(!force&&row.version<=online.ver)return;online.ver=row.version;lastRemoteAt=Date.now();const st=row.state;
   if(st.lobby){lobby=st;G=null;screen='lobby';showOv();ui();return}
   applyGame(st);
 }
@@ -1108,6 +1126,8 @@ document.addEventListener('click',()=>$('flagList').classList.remove('open'));
 
 applyLang();showOv();requestAnimationFrame(loop);
 }
+
+if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 </script>
 </body>
 </html>

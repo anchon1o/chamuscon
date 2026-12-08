@@ -75,7 +75,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulatio
 </style>
 <div class="game">
 <div class="board">
-  <div class="stage" id="stage">
+  <div class="stage" id="stage"><div class="bnr" id="bnr"></div>
     <canvas id="cv"></canvas>
     <div class="toast" id="toast" hidden></div>
     <div class="ov" id="ov"><div class="card" id="ovCard"></div></div>
@@ -135,6 +135,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulatio
 .aprt.on .sw{background:var(--fire)}.aprt.on .sw::after{left:21px}
 .team{margin:6px 0}.tm{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:13px;padding:4px 0;border-top:1px solid rgba(255,255,255,.08)}
 .tm b{color:var(--fire2);margin-inline-end:2px}.tm span{background:var(--parch);color:var(--brown);border-radius:6px;padding:1px 6px;font-size:12px;font-weight:600}.tm img{width:24px;height:24px;object-fit:contain;margin-inline-start:auto}
+.bnr{position:absolute;left:50%;top:10px;transform:translate(-50%,-30px);opacity:0;z-index:4;pointer-events:none;max-width:92%;width:max-content;text-align:center;
+ background:var(--parch);color:var(--brown);border:3px solid #c9a86a;border-radius:12px;padding:8px 16px;font:700 clamp(15px,4.2vw,20px)/1.25 Rubik,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.5);transition:transform .25s,opacity .25s}
+.bnr.show{opacity:1;transform:translate(-50%,0)}.bnr.bad{background:#ffe0d6;border-color:#d9483a;color:#7a1a10}.bnr.good{background:#fff2c4;border-color:#ff8a1f}
+.sumg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0}.sumg div{background:#fff7e4;border:2px solid #e2c88e;border-radius:8px;padding:4px 2px}
+.sumg b{display:block;font-size:18px;color:#b3460c;line-height:1.2}.sumg span{font-size:10.5px;line-height:1.15;display:block}
+.ov .card h2{margin:0 0 4px}.ov .card p{margin:4px 0}
+.cause{font-weight:700;color:#8b1d14}.tip{font-size:14px;background:#fff7e4;border-radius:10px;padding:8px}.endb{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
 .mvh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .mov button.peek{font:inherit;font-size:12px;background:#3a2a1a;color:var(--ink);border:1px solid #6b4a2a;border-radius:8px;padding:4px 8px;min-height:30px;cursor:pointer;white-space:nowrap}
 .mov.pv{border:1px solid rgba(255,80,60,.55)}.mov .lg{margin:2px 0 0;font-size:12px;color:var(--ink2);line-height:1.3}
@@ -421,14 +428,17 @@ function makeActs(){const a=[];const add=(k,n)=>{for(let i=0;i<n;i++)a.push({k})
 /* ================= ESTADO ================= */
 let lastPk='',online=null,lobby=null,starting=false,sb=null,chan=null,pollT=null,pushing=false,lastSent='',myName=store.get('cham-name',''),codeIn='',lastCode=store.get('cham-last','');
 let kpOpen=window.innerWidth>=900,G=null,mode=null,busy=false,pid=1,nPlayers=1,screen='setup',bannerRes=null,hint='';
-const fx={anims:[],parts:[],lines:[],big:'',bigT:0,shake:0,red:0,size:60};
+const fx={anims:[],parts:[],lines:[],wraps:[],big:'',bigT:0,shake:0,red:0,size:60};
 const cp=()=>G.players[G.cur];
 const tileAt=(r,c)=>G.tiles[r*5+c];
 const cottageAt=(r,c)=>G.cottages.find(o=>o.r===r&&o.c===c);
 const peasAt=(r,c)=>G.peasants.filter(p=>p.r===r&&p.c===c);
 const knightsAt=(r,c)=>[...G.knights,...(G.hammer.on?[G.hammer]:[])].filter(k=>k.r===r&&k.c===c);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-function log(k,v){G.log.unshift(fm(L.L[k]||k,v));G.log.length=Math.min(G.log.length,30);ui()}
+const BNR=new Set(['spawn','pmove','prep','kmove','krep','shoot','hamIn','hamMove','hamDeck','flame','lake','void','dmgK','dmgA','zero','rage','burnC','blocked']);let shownN=0,bnrT=null;
+function vbanner(){if(!G||G.logN===shownN)return;shownN=G.logN;if(!BNR.has(G.logK)||!(G.phase==='board'||/^dmg|zero|rage/.test(G.logK)))return;
+  const b=$('bnr');if(!b)return;b.textContent=G.log[0];b.className='bnr show '+(/dmg|zero|rage|shoot/.test(G.logK)?'bad':/burnC|flame|void/.test(G.logK)?'good':'');clearTimeout(bnrT);bnrT=setTimeout(()=>b.className='bnr',1700)}
+function log(k,v){G.st=G.st||{};G.st[k]=(G.st[k]||0)+1;G.logN=(G.logN||0)+1;G.logK=k;G.log.unshift(fm(L.L[k]||k,v));G.log.length=Math.min(G.log.length,30);ui()}
 function emit(ev){const P=cp();if(!P.ready&&P.item.rc===ev){P.ready=true;log('recharge',{c:P.item.n[lang]})}}
 
 function newGame(){G=buildGame(nPlayers,null);screen='play';$('ov').hidden=true;startTurn(true)}
@@ -476,7 +486,7 @@ async function damage(src){
   if(G.f.shield){G.f.shield=0;log('blocked');return}
   fx.anims.push({k:'expl',x:G.dr.c*100+50,y:G.dr.r*100+70,t:0,d:.6,h:60});fx.red=1;fx.shake=.4;G.hits=(G.hits||0)+1;snd(220,.4,'sawtooth',70,.12);
   if(G.hammerAside){for(let i=0;i<G.hammerAside;i++)G.act.push({k:'martelo'});shuffle(G.act);G.hammerAside=0;log('hamDeck')}
-  if(G.belly<=0){await defeat();return}
+  if(G.belly<=0){G.cause=src;await defeat();return}
   G.belly--;G.voidN++;log(src==='a'?'dmgA':'dmgK');if(G.belly===0)log('zero');
   await wait(350);
 }
@@ -484,7 +494,7 @@ async function defeat(){
   if(G.defeated)return;G.defeated=true;busy=true;mode=null;G.dr.hide=false;log('rage');
   fx.big=L.rage;fx.size=60;fx.bigT=2.5;snd(120,1,'sawtooth',600,.12);await wait(1200);
   rageBurn(G.dr.r,G.dr.c);
-  for(let i=0;i<5;i++){const card=drawMov();ui();for(const d of card.path){stepObj(G.dr,d);if(DIRS[d][1])G.dr.face=DIRS[d][1];rageBurn(G.dr.r,G.dr.c);await wait(300)}}
+  for(let i=0;i<5;i++){const card=drawMov();ui();for(const d of card.path){const w=stepObj(G.dr,d);if(DIRS[d][1])G.dr.face=DIRS[d][1];rageBurn(G.dr.r,G.dr.c);await wait(300);await stepWait(w)}}
   await wait(700);G.over=true;busy=false;
   end(allBurned()&&!G.peasants.length?'flip':'lose');
 }
@@ -497,7 +507,8 @@ function checkWin(){if(G.over||G.defeated)return false;if(allBurned()&&!G.peasan
 function end(kind){G.result=kind;screen=kind;showOv();ui()}
 
 /* ---- Movemento ---- */
-function stepObj(o,d){o.r=wrap(o.r+DIRS[d][0]);o.c=wrap(o.c+DIRS[d][1])}
+function stepObj(o,d){const r=o.r+DIRS[d][0],c=o.c+DIRS[d][1];o.r=wrap(r);o.c=wrap(c);return r!==o.r||c!==o.c}
+const stepWait=w=>wait(w?900:0);
 function moveTargets(){const D=G.dr,k=cp().keeper.id,res=[];
   const ds=[[-1,0],[1,0],[0,1],[0,-1]];if(k==='meiga')ds.push([-1,-1],[-1,1],[1,-1],[1,1]);
   for(const[dr,dc]of ds){let r=D.r+dr,c=D.c+dc;if(!inB(r,c)){if(k!=='trasno')continue;r=wrap(r);c=wrap(c)}res.push(r*5+c)}return res}
@@ -529,7 +540,7 @@ async function flameRun(first){
     let saved=false,again=true,guard=0;
     while(again&&guard++<4){again=false;const card=drawMov();ui();
       ignite(p,q);await wait(380);
-      for(const d of card.path){stepObj(p,d);await wait(380);if(tileAt(p.r,p.c).t==='lake'){saved=true;break}ignite(p,q)}
+      for(const d of card.path){const w=stepObj(p,d);await wait(380);await stepWait(w);if(tileAt(p.r,p.c).t==='lake'){saved=true;break}ignite(p,q)}
       if(saved)break;const co=cottageAt(p.r,p.c);if(co&&co.b)again=true}
     p.fl=0;
     if(saved)log('lake');else{fx.anims.push({k:'smoke',x:p.c*100+50,y:p.r*100+80,t:0,d:1.2,h:50});G.peasants.splice(G.peasants.indexOf(p),1);G.voidN++;log('void')}
@@ -542,20 +553,20 @@ function ignite(p,q){const t=tileAt(p.r,p.c);if(t.t!=='lake'&&!t.b){t.b=true;bur
 
 /* ---- Fase 2 ---- */
 async function phase2(){
-  busy=true;G.phase='board';mode=null;hint='';ui();
+  busy=true;G.rounds=(G.rounds||0)+1;G.phase='board';mode=null;hint='';ui();
   const card=drawMov();let hq=null;
   if(G.hammer.on&&!G.f.noKnights){hq=[];for(let i=0;i<5;i++)hq.push(drawMov());G.lastMov=card}
   ui();await wait(600);
   if(!G.f.folga){let need=card.n-G.peasants.length,s=0;
     for(const co of G.cottages){if(need<=0||G.belly<=0)break;if(!co.b&&!peasAt(co.r,co.c).length){G.peasants.push({r:co.r,c:co.c,id:G.pid++,fl:0});G.belly--;need--;s++}}
     if(s){log('spawn',{n:s});snd(500,.1);await wait(600)}}
-  if(G.peasants.length){for(const p of G.peasants){stepObj(p,card.pd);if(card.rep&&!G.f.folga)tileAt(p.r,p.c).b=false}
-    log('pmove',{d:L.dirs[card.pd]});if(card.rep&&!G.f.folga)log('prep');await wait(600)}
+  if(G.peasants.length){let pw=false;for(const p of G.peasants){pw=stepObj(p,card.pd)||pw;if(card.rep&&!G.f.folga)tileAt(p.r,p.c).b=false}
+    log('pmove',{d:L.dirs[card.pd]});if(card.rep&&!G.f.folga)log('prep');await wait(600);await stepWait(pw)}
   for(const p of [...G.peasants]){if(G.peasants.includes(p)&&cottageAt(p.r,p.c)?.b){await flameRun(p);if(G.over)return}}
   if(checkWin())return;
   if(!G.f.noKnights){log('kmove');for(const k of G.knights){await walkKnight(k,card.path);if(G.over||G.defeated)return}
     if(G.hammer.on){log('hamMove');const all=hq?[...hq]:null;await hammerMove(hq);if(all){for(let j=all.length-1;j>=all.length-hq.length;j--){const c=all[j],ix=G.movDisc.lastIndexOf(c);if(ix>=0)G.movDisc.splice(ix,1);G.mov.push(c)}G.lastMov=card}if(G.over||G.defeated)return}}
-  const A=G.archer;for(const d of card.path){stepObj(A,d);A.dir=d;await wait(260)}
+  const A=G.archer;for(const d of card.path){const w=stepObj(A,d);A.dir=d;await wait(260);await stepWait(w)}
   if(!G.f.noArrow){log('shoot');snd(900,.1,'triangle',400,.06);const vert=A.dir==='N'||A.dir==='S';fx.lines.push({vert,r:A.r,c:A.c,t:.7});G.shot={vert,r:A.r,c:A.c,n:((G.shot&&G.shot.n)||0)+1};await wait(300);
     const D=G.dr;if(!(D.r===A.r&&D.c===A.c)&&(vert?D.c===A.c:D.r===A.r)){await damage('a');if(G.over||G.defeated)return}}
   if(checkWin())return;
@@ -564,7 +575,7 @@ async function phase2(){
 async function walkKnight(k,path){
   const D=G.dr;const rep=()=>{const co=cottageAt(k.r,k.c);if(co&&co.b){co.b=false;fx.anims.push({k:'dust',x:co.c*100+40,y:co.r*100+80,t:0,d:.7,h:50});log('krep');snd(260,.15,'square',520,.05)}};
   rep();
-  for(const d of path){stepObj(k,d);rep();await wait(260);if(k.r===D.r&&k.c===D.c){await damage('k');if(G.over||G.defeated)return}}
+  for(const d of path){const w=stepObj(k,d);rep();await wait(260);await stepWait(w);if(k.r===D.r&&k.c===D.c){await damage('k');if(G.over||G.defeated)return}}
 }
 
 /* ---- Accións do xogador ---- */
@@ -757,7 +768,14 @@ function drawDragon(d,x,y,opt){opt=opt||{};cx.save();cx.translate(x,y);cx.scale(
 }
 const SLOTS=[[28,30],[-28,32],[32,-18],[-32,-18],[0,40],[0,-36],[38,6],[-38,6]];
 const tw=new Map();
-function tween(o,x,y){const k=o===G.dr?'d':o===G.archer?'a':o===G.hammer?'h':o.id!=null?String(o.id):'?';let p=tw.get(k);if(!p||Math.hypot(p.x-x,p.y-y)>160){p={x,y,mv:0,f:1};tw.set(k,p)}const dx=x-p.x,dy=y-p.y;p.mv=Math.hypot(dx,dy);if(Math.abs(dx)>1)p.f=dx>0?1:-1;p.x+=dx*.2;p.y+=dy*.2;return p}
+function tween(o,x,y){const k=o===G.dr?'d':o===G.archer?'a':o===G.hammer?'h':o.id!=null?String(o.id):'?';let p=tw.get(k);
+  if(p&&Math.hypot(p.x-x,p.y-y)>160){const dx=x-p.x,dy=y-p.y;let sx=0,sy=0;
+    if(Math.abs(Math.abs(dx)-400)<90&&Math.abs(dy)<90)sx=dx>0?-1:1;else if(Math.abs(Math.abs(dy)-400)<90&&Math.abs(dx)<90)sy=dy>0?-1:1;
+    if(sx||sy){const g={x:p.x,y:p.y,ox:p.x,oy:p.y,tx:p.x+sx*130,ty:p.y+sy*130,sx0:x-sx*100,sy0:y-sy*100,t0:time};p.gh=g;p.x=g.sx0;p.y=g.sy0;p.f=sx?sx:p.f;
+      const ex=sx?(sx>0?W-6:6):p.x,ey=sy?(sy>0?W-6:6):g.y,nx=sx?(sx>0?6:W-6):x,ny=sy?(sy>0?6:W-6):y;fx.wraps.push({x:ex,y:sx?g.y:ey,x2:nx,y2:sx?y:ny,sx,sy,t:1.3})}
+    else p=null}
+  if(!p){p={x,y,mv:0,f:1};tw.set(k,p)}
+  if(p.gh){const g=p.gh,u=Math.min(1,(time-g.t0)/.8),e=u*u*(3-2*u);g.x=g.ox+(g.tx-g.ox)*e;g.y=g.oy+(g.ty-g.oy)*e;p.mv=3;if(Math.abs(x-g.sx0)>1)p.f=x>g.sx0?1:-1;p.x=g.sx0+(x-g.sx0)*e;p.y=g.sy0+(y-g.sy0)*e;if(u>=1)p.gh=null;return p}const dx=x-p.x,dy=y-p.y;p.mv=Math.hypot(dx,dy);if(Math.abs(dx)>1)p.f=dx>0?1:-1;p.x+=dx*(p.gh?.06:.2);p.y+=dy*(p.gh?.06:.2);return p}
 function render(){
   cx.setTransform(dpr,0,0,dpr,0,0);
   if(fx.shake>0){cx.translate(rnd(-4,4),rnd(-4,4))}
@@ -776,13 +794,17 @@ function render(){
   const dp=tween(G.dr,G.dr.c*100+50+(cottageAt(G.dr.r,G.dr.c)?10:0),G.dr.r*100+50+34);items.push([dp.y,'d',G.dr,dp.x,dp.y,dp]);
   items.sort((a,b)=>a[0]-b[0]);
   const walkF=p=>p&&p.mv>1.2?1+(Math.floor(time*7)%2):0;
-  for(const[,t,o,x,y,p]of items){
+  const ghosts=items.filter(it=>it[5]&&it[5].gh).map(it=>{const g=it[5].gh;return[g.y,it[1],it[2],g.x,g.y,it[5]]});
+  for(const[,t,o,x,y,p]of [...ghosts,...items].sort((a,b)=>a[0]-b[0])){
     if(t==='p'&&spr('peas',o.fl===1?3:o.fl===2?4:(G.dr.r===o.r&&G.dr.c===o.c?5:walkF(p)),x,y+8,50,p&&p.f))continue;
-    if(t==='k'&&spr('knight',G.dr.r===o.r&&G.dr.c===o.c?3:walkF(p),x,y+8,64,p&&p.f))continue;
-    if(t==='h'&&spr('ham',G.dr.r===o.r&&G.dr.c===o.c?3:walkF(p),x,y+8,72,p&&p.f))continue;
+    if(t==='k'&&spr('knight',G.dr.r===o.r&&G.dr.c===o.c?3:walkF(p),x,Math.max(y+8,68),64,p&&p.f))continue;
+    if(t==='h'&&spr('ham',G.dr.r===o.r&&G.dr.c===o.c?3:walkF(p),x,Math.max(y+8,76),72,p&&p.f))continue;
     if(t==='a'&&IMG.arch[0].ok){const v=o.dir==='N'||o.dir==='S',sh=fx.lines.find(l=>l.r===o.r&&l.c===o.c),f=sh?(sh.t>.45?(v?4:1):(v?5:2)):(p&&p.mv>1.2?6+(Math.floor(time*7)%2):(v?3:0));spr('arch',f,x,y+8,66,1);cx.font='bold 15px Rubik';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='rgba(0,0,0,.55)';const ax=v?'↕':'↔';cx.strokeText(ax,x,y+22);cx.fillStyle='#fff';cx.fillText(ax,x,y+22);continue}
-    if(t==='p')drawPeasant(o,x,y);else if(t==='k')drawKnight(o,x,y);else if(t==='h')drawKnight(o,x,y,1);else if(t==='a')drawArcher(o,x,y);else{const f=G.defeated&&!G.over?(IMG.dragon[6].ok?6:3):o.hide?4:fx.red>.3?5:fx.breath>0?3:walkF(p);if(!spr('dragon',f,x,y+10,112,o.face||1))drawDragon(o,x,y)}}
+    if(t==='p')drawPeasant(o,x,y);else if(t==='k')drawKnight(o,x,y);else if(t==='h')drawKnight(o,x,y,1);else if(t==='a')drawArcher(o,x,y);else{const f=G.defeated&&!G.over?(IMG.dragon[6].ok?6:3):o.hide?4:fx.red>.3?5:fx.breath>0?3:walkF(p);const dh=o.hide?78:108,by=Math.max(y+10,dh+4);if(!spr('dragon',f,x,by,dh,o.face||1))drawDragon(o,x,y)}}
   peasBadges();cottageRings(1);
+  for(const w of fx.wraps){const a=Math.min(1,w.t);for(const[px,py,out]of[[w.x,w.y,1],[w.x2,w.y2,0]]){cx.save();cx.translate(px,py);cx.rotate(Math.atan2(w.sy,w.sx));cx.globalAlpha=a*(.6+.4*Math.sin(time*12));
+    const g=cx.createLinearGradient(0,-40,0,40);g.addColorStop(0,'rgba(255,210,63,0)');g.addColorStop(.5,'rgba(255,210,63,.9)');g.addColorStop(1,'rgba(255,210,63,0)');cx.fillStyle=g;cx.fillRect(out?-6:-2,-46,8,92);
+    cx.fillStyle='#ffd23f';cx.strokeStyle='#3a1405';cx.lineWidth=2;for(const o of[0,12]){cx.beginPath();const bx=(out?-18:6)+o;cx.moveTo(bx,-9);cx.lineTo(bx+9,0);cx.lineTo(bx,9);cx.lineTo(bx+3,0);cx.closePath();cx.stroke();cx.fill()}cx.restore()}}
   // arrows line
   for(const l of fx.lines){cx.strokeStyle=`rgba(255,240,200,${l.t})`;cx.lineWidth=4;cx.setLineDash([14,10]);cx.beginPath();if(l.vert){cx.moveTo(l.c*100+50,0);cx.lineTo(l.c*100+50,W)}else{cx.moveTo(0,l.r*100+50);cx.lineTo(W,l.r*100+50)}cx.stroke();cx.setLineDash([])}
   if(IMG.arrow[0].ok)for(const l of fx.lines){const pr=1-l.t/.7,ax=l.c*100+50,ay=l.r*100+40;for(const sg of[-1,1]){cx.save();if(l.vert){cx.translate(ax,ay+sg*pr*520);cx.rotate(sg*Math.PI/2)}else{cx.translate(ax+sg*pr*520,ay);if(sg<0)cx.scale(-1,1)}{const A=IMG.arrow[0],ah=48*A.naturalHeight/A.naturalWidth;cx.drawImage(A,-24,-ah/2,48,ah)};cx.restore()}}
@@ -795,7 +817,7 @@ function render(){
 }
 let lastScr='';function loop(t){if(screen!==lastScr){lastScr=screen;if(screen!=='setup'&&screen!=='lobby')$('menu').hidden=true}const dt=Math.min(.05,(t-last)/1000||0);last=t;time+=dt;
   for(const p of fx.parts){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt}fx.parts=fx.parts.filter(p=>p.life>0);if(fx.parts.length>500)fx.parts.splice(0,fx.parts.length-500);
-  for(const l of fx.lines)l.t-=dt;for(const a of fx.anims)a.t+=dt;fx.breath=Math.max(0,(fx.breath||0)-dt);fx.anims=fx.anims.filter(a=>a.t<a.d);fx.lines=fx.lines.filter(l=>l.t>0);fx.red=Math.max(0,fx.red-dt*2);fx.shake=Math.max(0,fx.shake-dt);fx.bigT=Math.max(0,fx.bigT-dt);
+  for(const l of fx.lines)l.t-=dt;for(const w of fx.wraps)w.t-=dt;fx.wraps=fx.wraps.filter(w=>w.t>0);for(const a of fx.anims)a.t+=dt;fx.breath=Math.max(0,(fx.breath||0)-dt);fx.anims=fx.anims.filter(a=>a.t<a.d);fx.lines=fx.lines.filter(l=>l.t>0);fx.red=Math.max(0,fx.red-dt*2);fx.shake=Math.max(0,fx.shake-dt);fx.bigT=Math.max(0,fx.bigT-dt);
   render();requestAnimationFrame(loop)}
 cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*5,y=(e.clientY-r.top)/r.height*5;if(x<0||y<0||x>=5||y>=5)return;tapTile(Math.floor(y)*5+Math.floor(x))});
 
@@ -803,6 +825,7 @@ cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect();const x=(e.cl
 function ui(){
   const S=$('side');
   if(!G){S.innerHTML=`<p class="lab">${esc(L.goal)}</p>`;return}
+  vbanner();
   const P=cp(),D=G.dr,ph=G.phase==='choose'||G.phase==='act'?L.phase1:G.phase==='board'?L.phase2:L.phaseEnd;
   const belly=G.belly?'<i></i>'.repeat(G.belly):'<em>0!</em>';
   const mine=myTurn(),act=mine&&G.phase==='act'&&!busy&&!G.over&&!G.defeated;
@@ -842,7 +865,7 @@ function ui(){
   <div class="gk"><div class="gki"><img src="${AP}gardians/${P.keeper.id}.webp" alt=""><div><small>${esc(MVX[lang].kp)}</small><b>${esc(P.keeper.n)}</b><span>${esc(P.keeper.d[lang])}</span></div></div>
    <div class="gki ${P.ready?'':'spent'}"><img src="${AP}obxectos/${P.item.id}.webp" alt=""><div><small>${esc(MVX[lang].it)}${P.ready?'':' · '+esc(L.spentW)}</small><b>${esc(P.item.n[lang])}</b><span>${esc(P.item.d[lang])}</span>${act&&P.ready&&!G.itemUsed&&!mode?`<button data-a="item">${L.use}</button>`:''}</div></div></div>
   ${G.players.length>1?`<div class="team"><p class="lab">${esc(MVX[lang].team)}</p>${G.players.filter(q=>q!==(online?G.players.find(z=>z.seat===online.seat):P)).map(q=>`<div class="tm"><b>${esc(pname(q))}</b>${q.hand.map(c=>`<span>${esc(cn(c.k))} · ${CARDS[c.k].ap} ${L.ap}</span>`).join('')||'—'}<img src="${AP}gardians/${q.keeper.id}.webp" alt="" title="${esc(q.keeper.n)}"></div>`).join('')}</div>`:''}
-  ${M||pv?`<div class="mov ${pv?'pv':''}"><div class="mvh"><p class="lab">${esc(pv?X.next:X.last)}</p>${G.apr?`<button class="peek" data-a="peek">${peek?'🙈 '+esc(X.hide):'👁 '+esc(X.see)}</button>`:''}</div>${!M?`<p class="lg">${esc(X.unk)}</p>`:''}${M?`
+  ${M||pv?`<div class="mov ${pv?'pv':''}"><div class="mvh"><p class="lab">${esc(pv?X.next:X.last)}</p>${G.apr&&!G.over?`<button class="peek" data-a="peek">${peek?'🙈 '+esc(X.hide):'👁 '+esc(X.see)}</button>`:''}</div>${!M?`<p class="lg">${esc(X.unk)}</p>`:''}${M?`
     <div class="mrow">${ico(hs(14,18,1.1)+pz(30,17,1.2))}<span>${esc(fm(L.mvSpawn,{n:M.n}))}</span></div>
     <div class="mrow">${ico(pz(20,16,1.5))}<span>${esc(L.mvPeas)} <b class="arr">${ARROW[M.pd]}</b>${M.rep?` ${esc(L.mvRep)}`:''}</span></div>
     <div class="mrow">${ico(kn(13,16,1.2)+ac2(29,16,1.2))}<span>${esc(L.mvKn)} <b class="arr">${M.path.map(d=>ARROW[d]).join(' ')}</b></span></div>${pv?`<p class="lg">${esc(X.leg)}</p>`:''}`:''}</div>`:''}
@@ -878,28 +901,28 @@ function renderMenu(){
 }
 
 const MVX={
-gl:{apr:"Modo aprendiz",aprD:"Ves no taboleiro o seguinte movemento da aldea. Sen el xógase como no xogo de mesa: a carta non se ve ata que sae.",team:"Cartas do equipo",steps:["Carta","Dragón","Aldea"],do:{choose:"Escolle unha carta: dáche PA (puntos de acción) e ás veces un poder. Se a descartas, 2 PA.",act:"Gasta os PA: toca un cadro iluminado para moverte ou usa os botóns. Cando remates, toca o botón de abaixo.",board:"A aldea responde: saen aldeáns, camiñan, avanzan os cabaleiros e dispara o arqueiro.",end:"Mira o que pasou e pasa a quenda.",wait:"Agarda: xoga outra persoa."},kp:"Gardián · sempre activo",it:"Obxecto · unha vez",deckT:"A baralla de movemento (52 cartas)",deck:["Aldeáns no taboleiro despois da carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección dos aldeáns: 13 cartas de cada (↑ ↓ ← →).","Camiño de cabaleiros e arqueiro: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas fan que os aldeáns arranxen o cadro onde paran.","Cando se acaba, barállanse as xa usadas."],next:"Seguinte movemento (fase 2)",last:"Última carta de movemento",see:"Ver no taboleiro",hide:"Agochar",unk:"Toca barallar: non se sabe a seguinte",leg:"No taboleiro: vermello = por onde pasan os cabaleiros e onde dispara o arqueiro; frechas amarelas = aldeáns; morado = O Martelón.",
+gl:{sum:{rounds:"Rondas",tiles:"Cadros queimados",cots:"Casas queimadas",eat:"Aldeáns comidos",hits:"Golpes recibidos",menu:"Menú",replay:"Xogar outra vez",causeK:"Un cabaleiro golpeou ao dragón coa barriga baleira.",causeA:"O arqueiro acertou ao dragón coa barriga baleira.",tipT:"Consello",tip:"Come aldeáns para encher a barriga: é a túa vida. Sen barriga, un golpe máis e entra en rabia."},apr:"Modo aprendiz",aprD:"Ves no taboleiro o seguinte movemento da aldea. Sen el xógase como no xogo de mesa: a carta non se ve ata que sae.",team:"Cartas do equipo",steps:["Carta","Dragón","Aldea"],do:{choose:"Escolle unha carta: dáche PA (puntos de acción) e ás veces un poder. Se a descartas, 2 PA.",act:"Gasta os PA: toca un cadro iluminado para moverte ou usa os botóns. Cando remates, toca o botón de abaixo.",board:"A aldea responde: saen aldeáns, camiñan, avanzan os cabaleiros e dispara o arqueiro.",end:"Mira o que pasou e pasa a quenda.",wait:"Agarda: xoga outra persoa."},kp:"Gardián · sempre activo",it:"Obxecto · unha vez",deckT:"A baralla de movemento (52 cartas)",deck:["Aldeáns no taboleiro despois da carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección dos aldeáns: 13 cartas de cada (↑ ↓ ← →).","Camiño de cabaleiros e arqueiro: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas fan que os aldeáns arranxen o cadro onde paran.","Cando se acaba, barállanse as xa usadas."],next:"Seguinte movemento (fase 2)",last:"Última carta de movemento",see:"Ver no taboleiro",hide:"Agochar",unk:"Toca barallar: non se sabe a seguinte",leg:"No taboleiro: vermello = por onde pasan os cabaleiros e onde dispara o arqueiro; frechas amarelas = aldeáns; morado = O Martelón.",
  how:"Como se move cada figura",
  m:[["Dragón","Un cadro en cruz por cada PA. Non pode saír polo bordo (agás co Trasno). Pode estar no mesmo cadro ca outros."],
  ["Aldeáns","Todos dan un paso na mesma dirección (a da carta). Varios poden estar no mesmo cadro e entón móvense xuntos. Se saen por un bordo, entran polo contrario."],
  ["Cabaleiros","Fan o camiño da carta (1 a 3 pasos) e saen polo bordo contrario se cómpre. Se pasan polo cadro do dragón, golpe. Arranxan as casas queimadas por onde pasan."],
  ["Arqueiro","Fai o mesmo camiño e dispara en toda a fila ou columna segundo o seu último paso (↑↓ columna, ←→ fila). Non fere ao dragón se está no seu mesmo cadro."],
  ["O Martelón","Aparece ao primeiro golpe. Despois dos cabaleiros saca a súa propia carta e fai ese camiño."]]},
-es:{apr:"Modo aprendiz",aprD:"Ves en el tablero el siguiente movimiento de la aldea. Sin él se juega como en el juego de mesa: la carta no se ve hasta que sale.",team:"Cartas del equipo",steps:["Carta","Dragón","Aldea"],do:{choose:"Elige una carta: te da PA (puntos de acción) y a veces un poder. Si la descartas, 2 PA.",act:"Gasta los PA: toca una casilla iluminada para moverte o usa los botones. Cuando acabes, toca el botón de abajo.",board:"La aldea responde: salen aldeanos, caminan, avanzan los caballeros y dispara el arquero.",end:"Mira lo que ha pasado y pasa el turno.",wait:"Espera: juega otra persona."},kp:"Guardián · siempre activo",it:"Objeto · una vez",deckT:"La baraja de movimiento (52 cartas)",deck:["Aldeanos en el tablero después de la carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección de los aldeanos: 13 cartas de cada (↑ ↓ ← →).","Camino de caballeros y arquero: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas hacen que los aldeanos reparen la casilla donde paran.","Cuando se acaba, se barajan las ya usadas."],next:"Siguiente movimiento (fase 2)",last:"Última carta de movimiento",see:"Ver en el tablero",hide:"Ocultar",unk:"Toca barajar: no se sabe la siguiente",leg:"En el tablero: rojo = por dónde pasan los caballeros y dónde dispara el arquero; flechas amarillas = aldeanos; morado = el Martillón.",
+es:{sum:{rounds:"Rondas",tiles:"Casillas quemadas",cots:"Casas quemadas",eat:"Aldeanos comidos",hits:"Golpes recibidos",menu:"Menú",replay:"Jugar otra vez",causeK:"Un caballero golpeó al dragón con la barriga vacía.",causeA:"El arquero acertó al dragón con la barriga vacía.",tipT:"Consejo",tip:"Come aldeanos para llenar la barriga: es tu vida. Sin barriga, un golpe más y entra en rabia."},apr:"Modo aprendiz",aprD:"Ves en el tablero el siguiente movimiento de la aldea. Sin él se juega como en el juego de mesa: la carta no se ve hasta que sale.",team:"Cartas del equipo",steps:["Carta","Dragón","Aldea"],do:{choose:"Elige una carta: te da PA (puntos de acción) y a veces un poder. Si la descartas, 2 PA.",act:"Gasta los PA: toca una casilla iluminada para moverte o usa los botones. Cuando acabes, toca el botón de abajo.",board:"La aldea responde: salen aldeanos, caminan, avanzan los caballeros y dispara el arquero.",end:"Mira lo que ha pasado y pasa el turno.",wait:"Espera: juega otra persona."},kp:"Guardián · siempre activo",it:"Objeto · una vez",deckT:"La baraja de movimiento (52 cartas)",deck:["Aldeanos en el tablero después de la carta: 0 (4 cartas), 1 (8), 2 (16), 3 (16), 4 (8).","Dirección de los aldeanos: 13 cartas de cada (↑ ↓ ← →).","Camino de caballeros y arquero: 1 paso (18 cartas), 2 pasos (17), 3 pasos (17).","10 cartas hacen que los aldeanos reparen la casilla donde paran.","Cuando se acaba, se barajan las ya usadas."],next:"Siguiente movimiento (fase 2)",last:"Última carta de movimiento",see:"Ver en el tablero",hide:"Ocultar",unk:"Toca barajar: no se sabe la siguiente",leg:"En el tablero: rojo = por dónde pasan los caballeros y dónde dispara el arquero; flechas amarillas = aldeanos; morado = el Martillón.",
  how:"Cómo se mueve cada figura",
  m:[["Dragón","Una casilla en cruz por cada PA. No puede salir por el borde (salvo con el Trasno). Puede estar en la misma casilla que otros."],
  ["Aldeanos","Todos dan un paso en la misma dirección (la de la carta). Varios pueden estar en la misma casilla y entonces se mueven juntos. Si salen por un borde, entran por el contrario."],
  ["Caballeros","Hacen el camino de la carta (1 a 3 pasos) y salen por el borde contrario si hace falta. Si pasan por la casilla del dragón, golpe. Reparan las casas quemadas por donde pasan."],
  ["Arquero","Hace el mismo camino y dispara en toda la fila o columna según su último paso (↑↓ columna, ←→ fila). No hiere al dragón si está en su misma casilla."],
  ["El Martillón","Aparece con el primer golpe. Después de los caballeros saca su propia carta y hace ese camino."]]},
-ca:{apr:"Mode aprenent",aprD:"Veus al tauler el següent moviment del poble. Sense ell es juga com al joc de taula: la carta no es veu fins que surt.",team:"Cartes de l'equip",steps:["Carta","Drac","Poble"],do:{choose:"Tria una carta: et dona PA (punts d'acció) i de vegades un poder. Si la descartes, 2 PA.",act:"Gasta els PA: toca una casella il·luminada per moure't o fes servir els botons. Quan acabis, toca el botó de sota.",board:"El poble respon: surten pagesos, caminen, avancen els cavallers i dispara l'arquer.",end:"Mira què ha passat i passa el torn.",wait:"Espera: juga una altra persona."},kp:"Guardià · sempre actiu",it:"Objecte · un cop",deckT:"La baralla de moviment (52 cartes)",deck:["Pagesos al tauler després de la carta: 0 (4 cartes), 1 (8), 2 (16), 3 (16), 4 (8).","Direcció dels pagesos: 13 cartes de cada (↑ ↓ ← →).","Camí de cavallers i arquer: 1 pas (18 cartes), 2 passos (17), 3 passos (17).","10 cartes fan que els pagesos reparin la casella on s'aturen.","Quan s'acaba, es remenen les ja usades."],next:"Següent moviment (fase 2)",last:"Última carta de moviment",see:"Mostra al tauler",hide:"Amaga",unk:"Toca remenar: no se sap la següent",leg:"Al tauler: vermell = per on passen els cavallers i on dispara l'arquer; fletxes grogues = pagesos; lila = el Martellot.",
+ca:{sum:{rounds:"Rondes",tiles:"Caselles cremades",cots:"Cases cremades",eat:"Pagesos menjats",hits:"Cops rebuts",menu:"Menú",replay:"Torna a jugar",causeK:"Un cavaller ha colpejat el drac amb la panxa buida.",causeA:"L'arquer ha encertat el drac amb la panxa buida.",tipT:"Consell",tip:"Menja pagesos per omplir la panxa: és la teva vida. Sense panxa, un cop més i entra en ràbia."},apr:"Mode aprenent",aprD:"Veus al tauler el següent moviment del poble. Sense ell es juga com al joc de taula: la carta no es veu fins que surt.",team:"Cartes de l'equip",steps:["Carta","Drac","Poble"],do:{choose:"Tria una carta: et dona PA (punts d'acció) i de vegades un poder. Si la descartes, 2 PA.",act:"Gasta els PA: toca una casella il·luminada per moure't o fes servir els botons. Quan acabis, toca el botó de sota.",board:"El poble respon: surten pagesos, caminen, avancen els cavallers i dispara l'arquer.",end:"Mira què ha passat i passa el torn.",wait:"Espera: juga una altra persona."},kp:"Guardià · sempre actiu",it:"Objecte · un cop",deckT:"La baralla de moviment (52 cartes)",deck:["Pagesos al tauler després de la carta: 0 (4 cartes), 1 (8), 2 (16), 3 (16), 4 (8).","Direcció dels pagesos: 13 cartes de cada (↑ ↓ ← →).","Camí de cavallers i arquer: 1 pas (18 cartes), 2 passos (17), 3 passos (17).","10 cartes fan que els pagesos reparin la casella on s'aturen.","Quan s'acaba, es remenen les ja usades."],next:"Següent moviment (fase 2)",last:"Última carta de moviment",see:"Mostra al tauler",hide:"Amaga",unk:"Toca remenar: no se sap la següent",leg:"Al tauler: vermell = per on passen els cavallers i on dispara l'arquer; fletxes grogues = pagesos; lila = el Martellot.",
  how:"Com es mou cada figura",
  m:[["Drac","Una casella en creu per cada PA. No pot sortir per la vora (llevat del Trasno). Pot estar a la mateixa casella que altres."],
  ["Pagesos","Tots fan un pas en la mateixa direcció (la de la carta). N'hi pot haver diversos a la mateixa casella i llavors es mouen junts. Si surten per una vora, entren per la contrària."],
  ["Cavallers","Fan el camí de la carta (1 a 3 passos) i surten per la vora contrària si cal. Si passen per la casella del drac, cop. Reparen les cases cremades per on passen."],
  ["Arquer","Fa el mateix camí i dispara a tota la fila o columna segons el darrer pas (↑↓ columna, ←→ fila). No fereix el drac si és a la seva mateixa casella."],
  ["El Martellot","Apareix amb el primer cop. Després dels cavallers treu la seva pròpia carta i fa aquell camí."]]},
-eu:{apr:"Ikasle modua",aprD:"Herriaren hurrengo mugimendua taulan ikusten duzu. Gabe, mahai-jokoan bezala jokatzen da: karta ez da ikusten atera arte.",team:"Taldearen kartak",steps:["Karta","Herensugea","Herria"],do:{choose:"Aukeratu karta bat: EP (ekintza-puntuak) eta batzuetan botere bat ematen dizu. Baztertzen baduzu, 2 EP.",act:"Gastatu EPak: ukitu lauki argiztatu bat mugitzeko edo erabili botoiak. Amaitzean, ukitu beheko botoia.",board:"Herriak erantzuten du: nekazariak ateratzen dira, ibiltzen dira, zaldunak aurreratzen dira eta arkulariak jaurtitzen du.",end:"Begiratu zer gertatu den eta pasa txanda.",wait:"Itxaron: beste bat ari da jokatzen."},kp:"Zaindaria · beti aktibo",it:"Objektua · behin",deckT:"Mugimendu-sorta (52 karta)",deck:["Nekazariak taulan kartaren ondoren: 0 (4 karta), 1 (8), 2 (16), 3 (16), 4 (8).","Nekazarien norabidea: 13 karta bakoitzeko (↑ ↓ ← →).","Zaldunen eta arkulariaren bidea: urrats 1 (18 karta), 2 urrats (17), 3 urrats (17).","10 kartak nekazariek gelditzen diren laukia konpontzea eragiten dute.","Amaitzean, erabilitakoak nahasten dira."],next:"Hurrengo mugimendua (2. fasea)",last:"Azken mugimendu-karta",see:"Taulan ikusi",hide:"Ezkutatu",unk:"Nahastu behar da: ez dakigu hurrengoa",leg:"Taulan: gorria = zaldunak nondik pasatzen diren eta arkulariak non jaurtitzen duen; gezi horiak = nekazariak; morea = Mailukaria.",
+eu:{sum:{rounds:"Txandak",tiles:"Lauki erreak",cots:"Etxe erreak",eat:"Jandako nekazariak",hits:"Jasotako kolpeak",menu:"Menua",replay:"Berriro jokatu",causeK:"Zaldun batek herensugea jo du sabela hutsik zuela.",causeA:"Arkulariak herensugea jo du sabela hutsik zuela.",tipT:"Aholkua",tip:"Jan nekazariak sabela betetzeko: zure bizia da. Sabelik gabe, kolpe bat gehiago eta amorratu egiten da."},apr:"Ikasle modua",aprD:"Herriaren hurrengo mugimendua taulan ikusten duzu. Gabe, mahai-jokoan bezala jokatzen da: karta ez da ikusten atera arte.",team:"Taldearen kartak",steps:["Karta","Herensugea","Herria"],do:{choose:"Aukeratu karta bat: EP (ekintza-puntuak) eta batzuetan botere bat ematen dizu. Baztertzen baduzu, 2 EP.",act:"Gastatu EPak: ukitu lauki argiztatu bat mugitzeko edo erabili botoiak. Amaitzean, ukitu beheko botoia.",board:"Herriak erantzuten du: nekazariak ateratzen dira, ibiltzen dira, zaldunak aurreratzen dira eta arkulariak jaurtitzen du.",end:"Begiratu zer gertatu den eta pasa txanda.",wait:"Itxaron: beste bat ari da jokatzen."},kp:"Zaindaria · beti aktibo",it:"Objektua · behin",deckT:"Mugimendu-sorta (52 karta)",deck:["Nekazariak taulan kartaren ondoren: 0 (4 karta), 1 (8), 2 (16), 3 (16), 4 (8).","Nekazarien norabidea: 13 karta bakoitzeko (↑ ↓ ← →).","Zaldunen eta arkulariaren bidea: urrats 1 (18 karta), 2 urrats (17), 3 urrats (17).","10 kartak nekazariek gelditzen diren laukia konpontzea eragiten dute.","Amaitzean, erabilitakoak nahasten dira."],next:"Hurrengo mugimendua (2. fasea)",last:"Azken mugimendu-karta",see:"Taulan ikusi",hide:"Ezkutatu",unk:"Nahastu behar da: ez dakigu hurrengoa",leg:"Taulan: gorria = zaldunak nondik pasatzen diren eta arkulariak non jaurtitzen duen; gezi horiak = nekazariak; morea = Mailukaria.",
  how:"Nola mugitzen den pieza bakoitza",
  m:[["Herensugea","Gurutzean lauki bat EP bakoitzeko. Ezin da ertzetik irten (Trasnorekin izan ezik). Beste batzuen lauki berean egon daiteke."],
  ["Nekazariak","Denek urrats bat ematen dute norabide berean (kartarena). Hainbat egon daitezke lauki berean, eta orduan elkarrekin mugitzen dira. Ertz batetik irtenez gero, kontrakotik sartzen dira."],
@@ -953,7 +976,11 @@ function showOv(P){
   const ov=$('ov'),C=$('ovCard');ov.hidden=false;
   if(screen==='setup'||screen==='lobby'){ov.hidden=true;renderMenu();return}
   else if(screen==='banner')C.innerHTML=`<h2>${esc(L.turn)}</h2><p>${esc(L.passTo)} <b>${esc(pname(P||cp()))}</b></p><button class="go" data-o="ready">${L.ready}</button>`;
-  else{const k=screen;C.innerHTML=`<h2>${esc(L[k])}</h2><p>${esc(L[k+'Txt'])}</p><button class="go" data-o="again">${L.again}</button>`}
+  else{const k=screen,S=MVX[lang].sum,st=(G&&G.st)||{},tb=G?G.tiles.filter(t=>t.b).length:0,cb=G?G.cottages.filter(c=>c.b).length:0;
+    C.innerHTML=`<h2>${esc(L[k])}</h2><p>${esc(L[k+'Txt'])}</p>${k==='lose'&&G&&G.cause?`<p class="cause">${esc(G.cause==='a'?S.causeA:S.causeK)}</p>`:''}
+    ${G?`<div class="sumg"><div><b>${G.rounds||0}</b><span>${esc(S.rounds)}</span></div><div><b>${tb}/25</b><span>${esc(S.tiles)}</span></div><div><b>${cb}/${G.cottages.length}</b><span>${esc(S.cots)}</span></div><div><b>${st.chomp||0}</b><span>${esc(S.eat)}</span></div><div><b>${(st.dmgK||0)+(st.dmgA||0)}</b><span>${esc(S.hits)}</span></div></div>`:''}
+    ${k==='lose'?`<p class="tip"><b>${esc(S.tipT)}:</b> ${esc(S.tip)}</p>`:''}${typeof achHTML==='function'?achHTML():''}
+    <div class="endb">${online?'':`<button class="go" data-o="replay">${esc(S.replay)}</button>`}<button class="go2" data-o="again">${esc(S.menu)}</button></div>`}
 }
 let prevScreen=null;
 const ovClick=e=>{const b=e.target.closest('button');if(!b)return;snd(440,.06);
@@ -966,6 +993,7 @@ const ovClick=e=>{const b=e.target.closest('button');if(!b)return;snd(440,.06);
   if(b.dataset.o==='closeR'){$('rulesM').hidden=true;return}
   const o=b.dataset.o;
   if(o==='start'){$('menu').hidden=true;newGame()}
+  else if(o==='replay'){$('ov').hidden=true;screen='play';newGame()}
   else if(o==='ready'){screen='play';$('ov').hidden=true;const r=bannerRes;bannerRes=null;r&&r()}
   else if(o==='again'||o==='leave'){leaveOnline();screen='setup';G=null;ui();showOv()}
   else if(o==='create'||o==='join'||o==='rejoin'){b.disabled=true;goOnline(o).finally(()=>{b.disabled=false})}

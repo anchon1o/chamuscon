@@ -160,11 +160,39 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulatio
  .ac .nm{font-size:18px}.ac .apb{font-size:12px}
  .log{max-height:64px}.mov{font-size:13px;padding:6px 8px}.foot{display:none}
 }
+.menu{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;display:flex;justify-content:center}
+.menu[hidden],.modal[hidden]{display:none}
+.mw{width:min(100%,540px);min-height:100%;display:flex;flex-direction:column;background:#1b120a}
+.hero{position:relative;height:clamp(180px,36svh,340px);flex:none;overflow:hidden}
+.hero img{width:100%;height:100%;object-fit:cover;object-position:center 62%;display:block}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(27,18,10,.95))}
+.htit{position:absolute;left:18px;right:18px;bottom:12px;z-index:1;display:flex;flex-direction:column;gap:4px}
+.hero h1{font-size:clamp(40px,11vw,60px)!important}
+.hero .sub{margin:0;color:#f4e4bc;font-size:14px;display:block!important;text-shadow:0 1px 3px #000}
+.pan .nums{flex-wrap:nowrap;gap:6px}.pan .nums button{flex:1;width:auto;min-width:0}
+.mtop{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:6px}
+.mtop .tool{min-height:40px;background:rgba(40,24,10,.8)}
+.mflags{position:relative}.mflags .flaglist{top:46px}
+.mb{padding:14px 16px 22px;display:flex;flex-direction:column;gap:12px;flex:1}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tabs button{min-height:52px;border-radius:12px;border:2px solid #5a3a1c;background:#2e1e10;color:var(--ink);font-weight:800;font-size:16px}
+.tabs button.on{background:var(--fire);color:#2a1200;border-color:#ffb36b}
+.pan{background:var(--parch);color:var(--brown);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;border:3px solid #c9a86a}
+.pan p{margin:0;font-size:15px}.pan .nums{margin:0;justify-content:flex-start}
+.pan .go{width:100%}.pan .in{margin:0}
+.pan .joinrow{margin:0}.pan .err:empty{display:none}
+.mgoal{color:var(--ink2);font-size:14px;margin:0}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(10,6,2,.7);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+.modal .card{max-height:none;position:relative;padding-top:0;max-width:520px}
+.mhead{position:sticky;top:0;background:var(--parch);display:flex;justify-content:space-between;align-items:center;padding:14px 0 8px;margin-bottom:6px;border-bottom:2px dashed #c9a86a}
+.mhead h2{margin:0!important}
 .foot{margin-top:18px;font-size:13px;color:var(--ink2);opacity:.85;max-width:70ch}
 </style>
 <div class="side" id="side"></div>
 </div>
 <p class="foot" id="tFoot"></p>
+<div class="menu" id="menu" hidden></div>
+<div class="modal" id="rulesM" hidden></div>
 </div>
 
 <script>
@@ -232,10 +260,10 @@ dirs:{N:"ipar",S:"hego",E:"ekialde",W:"mendebalde"},
 R:["Denok batera jokatzen duzue. Txandaka, bakoitzak herensugea gidatzen du.","1. fasea: ekintza karta bat hartu eta dituzun bietako bat jokatzen duzu. EP (ekintza puntuak) ematen dizkizu, eta batzuetan botere bat.","EP bakoitzak balio du: ondoko laukira mugitzeko, zure laukiko nekazari bat jateko (bizitza irabazten duzu), zauden laukia, etxea edo nekazaria erretzeko, tunela erabiltzeko edo mendian ezkutatzeko.","Etxe batek bere laukia eta inguruko guztiak (diagonalak barne) erreta daudenean bakarrik erretzen du. Aintzirak alboak erreta daudenean bakarrik.","Erretako nekazariak sutan korrika egiten du eta bidean dena erretzen du. Aintzirara iristen bada, salbatzen da.","2. fasea: mugimendu karta bat ateratzen da. Nekazariak etxeetatik ateratzen dira (herensugearen sabeletik!), ibiltzen dira, zaldunek aurrera egin eta etxeak konpontzen dituzte, eta arkulariak lerroan tiro egiten du.","Sabela bizitza da. Kolpe bakoitzak nekazari bat Haraindira bidaltzen du. 0rekin, beste kolpe batek amorratu egiten du: 5 bide dena suntsituz. Horrela dena erretzen badu, irabazi egiten duzue!","Ertz batetik ateratzen diren etsaiak kontrako aldetik sartzen dira. Lehen kolpean Mailukaria agertzen da, hirugarren zaldun bat."],
 foot:"Herensuge erretzaileen mahai-joko baten arauetan oinarritutako bertsio digitala. Pertsonaia, karta eta mapa originalak."}};
 
-Object.assign(T.gl,{local:"Neste móbil",onlineT:"En liña (cada quen no seu móbil)",name:"O teu nome",create:"Crear partida",code:"Código",join:"Unirse",lobbyT:"Partida",share:"Pásalle este código ao resto para que se unan:",waitHost:"Agardando a que quen creou a partida a comece…",startOnline:"Comezar partida",need2:"Fan falta polo menos 2 persoas.",waitTurn:"Agardando a {p}…",errOnline:"Non se puido conectar. O modo en liña funciona na versión publicada en Vercel, non dentro de Claude.",errCode:"Non existe esa partida.",errStarted:"Esa partida xa comezou e ese nome non está nela.",errFull:"A partida está chea.",rejoin:"Volver á partida",you:"(ti)",needName:"Escribe o teu nome.",leave:"Saír"});
-Object.assign(T.es,{local:"En este móvil",onlineT:"En línea (cada uno en su móvil)",name:"Tu nombre",create:"Crear partida",code:"Código",join:"Unirse",lobbyT:"Partida",share:"Pásale este código al resto para que se unan:",waitHost:"Esperando a que quien creó la partida la empiece…",startOnline:"Empezar partida",need2:"Hacen falta al menos 2 personas.",waitTurn:"Esperando a {p}…",errOnline:"No se pudo conectar. El modo en línea funciona en la versión publicada en Vercel, no dentro de Claude.",errCode:"No existe esa partida.",errStarted:"Esa partida ya empezó y ese nombre no está en ella.",errFull:"La partida está llena.",rejoin:"Volver a la partida",you:"(tú)",needName:"Escribe tu nombre.",leave:"Salir"});
-Object.assign(T.ca,{local:"En aquest mòbil",onlineT:"En línia (cadascú al seu mòbil)",name:"El teu nom",create:"Crea partida",code:"Codi",join:"Uneix-t'hi",lobbyT:"Partida",share:"Passa aquest codi a la resta perquè s'hi uneixin:",waitHost:"Esperant que qui ha creat la partida la comenci…",startOnline:"Comença la partida",need2:"Calen almenys 2 persones.",waitTurn:"Esperant {p}…",errOnline:"No s'ha pogut connectar. El mode en línia funciona a la versió publicada a Vercel, no dins de Claude.",errCode:"Aquesta partida no existeix.",errStarted:"Aquesta partida ja ha començat i aquest nom no hi és.",errFull:"La partida és plena.",rejoin:"Torna a la partida",you:"(tu)",needName:"Escriu el teu nom.",leave:"Surt"});
-Object.assign(T.eu,{local:"Mugikor honetan",onlineT:"Sarean (bakoitza bere mugikorrean)",name:"Zure izena",create:"Sortu partida",code:"Kodea",join:"Batu",lobbyT:"Partida",share:"Eman kode hau besteei batu daitezen:",waitHost:"Partida sortu duenak hasteko zain…",startOnline:"Hasi partida",need2:"Gutxienez 2 lagun behar dira.",waitTurn:"{p}ren zain…",errOnline:"Ezin izan da konektatu. Sareko moduak Vercelen argitaratutako bertsioan funtzionatzen du, ez Clauderen barruan.",errCode:"Partida hori ez dago.",errStarted:"Partida hori hasita dago eta izen hori ez dago bertan.",errFull:"Partida beteta dago.",rejoin:"Itzuli partidara",you:"(zu)",needName:"Idatzi zure izena.",leave:"Irten"});
+Object.assign(T.gl,{tabL:'Neste móbil',tabO:'En liña',oHint:'Cada quen no seu móbil, vendo a partida en directo.',orJoin:'ou únete cun código',local:"Neste móbil",onlineT:"En liña (cada quen no seu móbil)",name:"O teu nome",create:"Crear partida",code:"Código",join:"Unirse",lobbyT:"Partida",share:"Pásalle este código ao resto para que se unan:",waitHost:"Agardando a que quen creou a partida a comece…",startOnline:"Comezar partida",need2:"Fan falta polo menos 2 persoas.",waitTurn:"Agardando a {p}…",errOnline:"Non se puido conectar. O modo en liña funciona na versión publicada en Vercel, non dentro de Claude.",errCode:"Non existe esa partida.",errStarted:"Esa partida xa comezou e ese nome non está nela.",errFull:"A partida está chea.",rejoin:"Volver á partida",you:"(ti)",needName:"Escribe o teu nome.",leave:"Saír"});
+Object.assign(T.es,{tabL:'En este móvil',tabO:'En línea',oHint:'Cada uno en su móvil, viendo la partida en directo.',orJoin:'o únete con un código',local:"En este móvil",onlineT:"En línea (cada uno en su móvil)",name:"Tu nombre",create:"Crear partida",code:"Código",join:"Unirse",lobbyT:"Partida",share:"Pásale este código al resto para que se unan:",waitHost:"Esperando a que quien creó la partida la empiece…",startOnline:"Empezar partida",need2:"Hacen falta al menos 2 personas.",waitTurn:"Esperando a {p}…",errOnline:"No se pudo conectar. El modo en línea funciona en la versión publicada en Vercel, no dentro de Claude.",errCode:"No existe esa partida.",errStarted:"Esa partida ya empezó y ese nombre no está en ella.",errFull:"La partida está llena.",rejoin:"Volver a la partida",you:"(tú)",needName:"Escribe tu nombre.",leave:"Salir"});
+Object.assign(T.ca,{tabL:'En aquest mòbil',tabO:'En línia',oHint:'Cadascú al seu mòbil, veient la partida en directe.',orJoin:"o uneix-t'hi amb un codi",local:"En aquest mòbil",onlineT:"En línia (cadascú al seu mòbil)",name:"El teu nom",create:"Crea partida",code:"Codi",join:"Uneix-t'hi",lobbyT:"Partida",share:"Passa aquest codi a la resta perquè s'hi uneixin:",waitHost:"Esperant que qui ha creat la partida la comenci…",startOnline:"Comença la partida",need2:"Calen almenys 2 persones.",waitTurn:"Esperant {p}…",errOnline:"No s'ha pogut connectar. El mode en línia funciona a la versió publicada a Vercel, no dins de Claude.",errCode:"Aquesta partida no existeix.",errStarted:"Aquesta partida ja ha començat i aquest nom no hi és.",errFull:"La partida és plena.",rejoin:"Torna a la partida",you:"(tu)",needName:"Escriu el teu nom.",leave:"Surt"});
+Object.assign(T.eu,{tabL:'Mugikor honetan',tabO:'Sarean',oHint:'Bakoitza bere mugikorrean, partida zuzenean ikusten.',orJoin:'edo batu kode batekin',local:"Mugikor honetan",onlineT:"Sarean (bakoitza bere mugikorrean)",name:"Zure izena",create:"Sortu partida",code:"Kodea",join:"Batu",lobbyT:"Partida",share:"Eman kode hau besteei batu daitezen:",waitHost:"Partida sortu duenak hasteko zain…",startOnline:"Hasi partida",need2:"Gutxienez 2 lagun behar dira.",waitTurn:"{p}ren zain…",errOnline:"Ezin izan da konektatu. Sareko moduak Vercelen argitaratutako bertsioan funtzionatzen du, ez Clauderen barruan.",errCode:"Partida hori ez dago.",errStarted:"Partida hori hasita dago eta izen hori ez dago bertan.",errFull:"Partida beteta dago.",rejoin:"Itzuli partidara",you:"(zu)",needName:"Idatzi zure izena.",leave:"Irten"});
 /* Cartas, gardiáns e obxectos (orixinais) */
 const CARDS={
 lume:{ap:3,n:{gl:"Lume",es:"Fuego",ca:"Foc",eu:"Sua"},d:{gl:"Só PA.",es:"Solo PA.",ca:"Només PA.",eu:"EP soilik."}},
@@ -714,7 +742,7 @@ function render(){
   if(G.defeated&&!G.over){cx.fillStyle=`rgba(255,90,0,${.08+.05*Math.sin(time*9)})`;cx.fillRect(0,0,W,W)}
   if(fx.bigT>0){cx.globalAlpha=Math.min(1,fx.bigT);cx.font=fx.size+'px "Pirata One",serif';cx.textAlign='center';cx.lineWidth=8;cx.strokeStyle='#3a1405';cx.strokeText(fx.big,W/2,W/2);cx.fillStyle='#ffd23f';cx.fillText(fx.big,W/2,W/2);cx.globalAlpha=1}
 }
-function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;time+=dt;
+let lastScr='';function loop(t){if(screen!==lastScr){lastScr=screen;if(screen!=='setup'&&screen!=='lobby')$('menu').hidden=true}const dt=Math.min(.05,(t-last)/1000||0);last=t;time+=dt;
   for(const p of fx.parts){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt}fx.parts=fx.parts.filter(p=>p.life>0);if(fx.parts.length>500)fx.parts.splice(0,fx.parts.length-500);
   for(const l of fx.lines)l.t-=dt;for(const a of fx.anims)a.t+=dt;fx.breath=Math.max(0,(fx.breath||0)-dt);fx.anims=fx.anims.filter(a=>a.t<a.d);fx.lines=fx.lines.filter(l=>l.t>0);fx.red=Math.max(0,fx.red-dt*2);fx.shake=Math.max(0,fx.shake-dt);fx.bigT=Math.max(0,fx.bigT-dt);
   render();requestAnimationFrame(loop)}
@@ -779,35 +807,49 @@ $('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
   const a=b.dataset.a;if(a==='item')return useItem();if(a==='cancel'){mode=null;return ui()}if(a==='next')return nextTurn();doAct(a)});
 
 /* ================= OVERLAY ================= */
-function showOv(P){
-  const ov=$('ov'),C=$('ovCard');ov.hidden=false;
-  if(screen==='setup')C.innerHTML=`<h2>Chamuscón</h2><p>${esc(L.goal)}</p>
-   <p class="sec">${esc(L.local)}</p><p>${esc(L.players)}</p><div class="nums">${[1,2,3,4,5,6].map(n=>`<button data-n="${n}" class="${n===nPlayers?'on':''}">${n}</button>`).join('')}</div><p class="small">${esc(L.solo)}</p><button class="go" data-o="start">${L.start}</button>
-   <p class="sec">${esc(L.onlineT)}</p><input class="in" id="inName" placeholder="${esc(L.name)}" value="${esc(myName)}" maxlength="20" autocomplete="nickname">
-   <button class="go" data-o="create">${esc(L.create)}</button>
-   <div class="joinrow"><input class="in" id="inCode" placeholder="${esc(L.code)}" value="${esc(codeIn)}" maxlength="4" autocapitalize="characters"><button class="go2" data-o="join">${esc(L.join)}</button></div>
-   ${lastCode?`<button class="go2" data-o="rejoin">${esc(L.rejoin)} ${esc(lastCode)}</button>`:''}
-   <p class="err" id="ovErr"></p>`;
-  else if(screen==='lobby'){const pl=(lobby&&lobby.players)||[];C.innerHTML=`<h2>${esc(L.lobbyT)}</h2><p>${esc(L.share)}</p><p class="code">${esc(online.code)}</p>
+let menuTab='local',mFlags=false;
+function renderMenu(){
+  const M=$('menu');M.hidden=false;let body;
+  if(screen==='lobby'){const pl=(lobby&&lobby.players)||[];body=`<div class="pan"><p>${esc(L.share)}</p><p class="code">${esc(online.code)}</p>
    <ul class="pl">${pl.map((n,i)=>`<li>${esc(n)}${i===online.seat?' '+esc(L.you):''}</li>`).join('')}</ul>
    ${online.seat===0?`<button class="go" data-o="ostart" ${pl.length<2?'disabled':''}>${esc(L.startOnline)}</button>${pl.length<2?`<p class="small">${esc(L.need2)}</p>`:''}`:`<p>${esc(L.waitHost)}</p>`}
-   <p><button class="go2" data-o="leave">${esc(L.leave)}</button></p>`}
-  else if(screen==='rules')C.innerHTML=`<h2>${L.rules}</h2><ul>${L.R.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><button class="go" data-o="close">${L.close}</button>`;
+   <button class="go2" data-o="leave">${esc(L.leave)}</button></div>`}
+  else body=`<p class="mgoal">${esc(L.goal)}</p>
+   <div class="tabs"><button data-tab="local" class="${menuTab==='local'?'on':''}">${esc(L.tabL)}</button><button data-tab="online" class="${menuTab==='online'?'on':''}">${esc(L.tabO)}</button></div>
+   ${menuTab==='local'?`<div class="pan"><p><b>${esc(L.players)}</b></p><div class="nums">${[1,2,3,4,5,6].map(n=>`<button data-n="${n}" class="${n===nPlayers?'on':''}">${n}</button>`).join('')}</div><p class="small">${esc(L.solo)}</p><button class="go" data-o="start">${esc(L.start)}</button></div>`
+   :`<div class="pan"><p class="small">${esc(L.oHint)}</p><input class="in" id="inName" placeholder="${esc(L.name)}" value="${esc(myName)}" maxlength="20" autocomplete="nickname">
+     <button class="go" data-o="create">${esc(L.create)}</button><p class="small">${esc(L.orJoin)}</p>
+     <div class="joinrow"><input class="in" id="inCode" placeholder="${esc(L.code)}" value="${esc(codeIn)}" maxlength="4" autocapitalize="characters"><button class="go2" data-o="join">${esc(L.join)}</button></div>
+     ${lastCode?`<button class="go2" data-o="rejoin">${esc(L.rejoin)} ${esc(lastCode)}</button>`:''}<p class="err" id="ovErr"></p></div>`}`;
+  M.innerHTML=`<div class="mw"><div class="hero"><img src="${AP}interface/portada.jpg" alt=""><div class="htit"><h1>Chamuscón</h1><p class="sub">${esc(L.sub)}</p></div>
+   <div class="mtop"><button class="tool" data-o="rules">${esc(L.rules)}</button><div class="mflags"><button class="flagbtn" data-o="mflag" aria-label="Idioma">${FLAGS[lang]}</button><div class="flaglist ${mFlags?'open':''}">${Object.keys(FLAGS).filter(k=>k!==lang).map(k=>`<button class="flagbtn" data-ml="${k}" aria-label="${k}">${FLAGS[k]}</button>`).join('')}</div></div></div></div>
+   <div class="mb">${body}</div></div>`;
+}
+function showRules(){const R=$('rulesM');R.hidden=false;R.innerHTML=`<div class="card"><div class="mhead"><h2>${esc(L.rules)}</h2><button class="go" data-o="closeR">${esc(L.close)}</button></div><ul>${L.R.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>`}
+function showOv(P){
+  const ov=$('ov'),C=$('ovCard');ov.hidden=false;
+  if(screen==='setup'||screen==='lobby'){ov.hidden=true;renderMenu();return}
   else if(screen==='banner')C.innerHTML=`<h2>${esc(L.turn)}</h2><p>${esc(L.passTo)} <b>${esc(pname(P||cp()))}</b></p><button class="go" data-o="ready">${L.ready}</button>`;
   else{const k=screen;C.innerHTML=`<h2>${esc(L[k])}</h2><p>${esc(L[k+'Txt'])}</p><button class="go" data-o="again">${L.again}</button>`}
 }
 let prevScreen=null;
-$('ovCard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;snd(440,.06);
+const ovClick=e=>{const b=e.target.closest('button');if(!b)return;snd(440,.06);
   if(b.dataset.n){nPlayers=+b.dataset.n;return showOv()}
+  if(b.dataset.tab){menuTab=b.dataset.tab;return renderMenu()}
+  if(b.dataset.ml){lang=b.dataset.ml;store.set('chamuscon-lang',lang);mFlags=false;return applyLang()}
+  if(b.dataset.o==='mflag'){mFlags=!mFlags;return renderMenu()}
+  if(b.dataset.o==='rules')return showRules();
+  if(b.dataset.o==='closeR'){$('rulesM').hidden=true;return}
   const o=b.dataset.o;
-  if(o==='start')newGame();
-  else if(o==='close'){screen=prevScreen||'play';prevScreen=null;if(screen==='play')$('ov').hidden=true;else showOv()}
+  if(o==='start'){$('menu').hidden=true;newGame()}
   else if(o==='ready'){screen='play';$('ov').hidden=true;const r=bannerRes;bannerRes=null;r&&r()}
   else if(o==='again'||o==='leave'){leaveOnline();screen='setup';G=null;ui();showOv()}
   else if(o==='create'||o==='join'||o==='rejoin'){b.disabled=true;goOnline(o).finally(()=>{b.disabled=false})}
-  else if(o==='ostart')onlineStart()});
+  else if(o==='ostart')onlineStart()};
+$('ovCard').addEventListener('click',ovClick);$('menu').addEventListener('click',ovClick);$('rulesM').addEventListener('click',e=>{if(e.target.id==='rulesM')$('rulesM').hidden=true;else ovClick(e)});
+$('menu').addEventListener('input',e=>{if(e.target.id==='inName')myName=e.target.value;if(e.target.id==='inCode')codeIn=e.target.value.toUpperCase()});
 $('ovCard').addEventListener('input',e=>{if(e.target.id==='inName')myName=e.target.value;if(e.target.id==='inCode')codeIn=e.target.value.toUpperCase()});
-$('bRules').onclick=()=>{if(screen==='rules')return;prevScreen=screen;screen='rules';showOv()};
+$('bRules').onclick=showRules;
 
 /* ================= EN LIÑA (Supabase xogos) ================= */
 const SB_URL='https://pmvbllviitutbnoqpnrs.supabase.co',SB_KEY='sb_publishable_TV9NN3ZpxWjBNnOTqs9-lw_jgS5EZff';
@@ -864,7 +906,7 @@ function applyLang(){
   $('tSub').textContent=L.sub;$('tFoot').textContent=L.foot;$('bRules').textContent=L.rules;
   $('flagCur').innerHTML=FLAGS[lang];
   $('flagList').innerHTML=Object.keys(FLAGS).filter(k=>k!==lang).map(k=>`<button class="flagbtn" data-l="${k}" aria-label="${k}">${FLAGS[k]}</button>`).join('');
-  ui();sBtn();if(!$('ov').hidden)showOv();
+  ui();sBtn();if(!$('ov').hidden||!$('menu').hidden)showOv();if(!$('rulesM').hidden)showRules();
 }
 $('flagCur').onclick=e=>{e.stopPropagation();$('flagList').classList.toggle('open')};
 $('flagList').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;lang=b.dataset.l;store.set('chamuscon-lang',lang);$('flagList').classList.remove('open');applyLang()};

@@ -581,7 +581,7 @@ async function tapTile(i){
 const AP='assets/';
 const seq=(p,n)=>Array.from({length:n},(_,i)=>p+(i+1));
 const FR={
- dragon:['quieto','andando-1','andando-2','lume','durmindo','golpe'].map(n=>'personaxes/dragon/'+n),
+ dragon:['quieto','andando-1','andando-2','lume','durmindo','golpe','rabia'].map(n=>'personaxes/dragon/'+n),
  peas:['quieto','andando-1','andando-2','en-chamas','caido','asustado'].map(n=>'personaxes/aldean/'+n),
  knight:['quieto','andando-1','andando-2','ataque'].map(n=>'personaxes/cabaleiro/'+n),
  ham:['quieto','andando-1','andando-2','ataque'].map(n=>'personaxes/martelon/'+n),
@@ -731,7 +731,7 @@ function render(){
     if(t==='k'&&spr('knight',G.dr.r===o.r&&G.dr.c===o.c?3:walkF(p),x,y+8,64,p&&p.f))continue;
     if(t==='h'&&spr('ham',G.dr.r===o.r&&G.dr.c===o.c?3:walkF(p),x,y+8,72,p&&p.f))continue;
     if(t==='a'&&IMG.arch[0].ok){const v=o.dir==='N'||o.dir==='S',sh=fx.lines.find(l=>l.r===o.r&&l.c===o.c),f=sh?(sh.t>.45?(v?4:1):(v?5:2)):(p&&p.mv>1.2?6+(Math.floor(time*7)%2):(v?3:0));spr('arch',f,x,y+8,66,1);cx.font='bold 15px Rubik';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='rgba(0,0,0,.55)';const ax=v?'↕':'↔';cx.strokeText(ax,x,y+22);cx.fillStyle='#fff';cx.fillText(ax,x,y+22);continue}
-    if(t==='p')drawPeasant(o,x,y);else if(t==='k')drawKnight(o,x,y);else if(t==='h')drawKnight(o,x,y,1);else if(t==='a')drawArcher(o,x,y);else{const f=G.defeated&&!G.over?3:o.hide?4:fx.red>.3?5:fx.breath>0?3:walkF(p);if(!spr('dragon',f,x,y+10,132,o.face||1))drawDragon(o,x,y)}}
+    if(t==='p')drawPeasant(o,x,y);else if(t==='k')drawKnight(o,x,y);else if(t==='h')drawKnight(o,x,y,1);else if(t==='a')drawArcher(o,x,y);else{const f=G.defeated&&!G.over?(IMG.dragon[6].ok?6:3):o.hide?4:fx.red>.3?5:fx.breath>0?3:walkF(p);if(!spr('dragon',f,x,y+10,96,o.face||1))drawDragon(o,x,y)}}
   // arrows line
   for(const l of fx.lines){cx.strokeStyle=`rgba(255,240,200,${l.t})`;cx.lineWidth=4;cx.setLineDash([14,10]);cx.beginPath();if(l.vert){cx.moveTo(l.c*100+50,0);cx.lineTo(l.c*100+50,W)}else{cx.moveTo(0,l.r*100+50);cx.lineTo(W,l.r*100+50)}cx.stroke();cx.setLineDash([])}
   if(IMG.arrow[0].ok)for(const l of fx.lines){const pr=1-l.t/.7,ax=l.c*100+50,ay=l.r*100+40;for(const sg of[-1,1]){cx.save();if(l.vert){cx.translate(ax,ay+sg*pr*520);cx.rotate(sg*Math.PI/2)}else{cx.translate(ax+sg*pr*520,ay);if(sg<0)cx.scale(-1,1)}{const A=IMG.arrow[0],ah=48*A.naturalHeight/A.naturalWidth;cx.drawImage(A,-24,-ah/2,48,ah)};cx.restore()}}

@@ -10,7 +10,7 @@ chamuscon/
 ├── README.md
 └── assets/
     ├── personaxes/
-    │   ├── dragon/             quieto, andando-1, andando-2, lume, durmindo, golpe
+    │   ├── dragon/             quieto, andando-1, andando-2, lume, durmindo, golpe, rabia
     │   ├── aldean/             quieto, andando-1, andando-2, en-chamas, caido, asustado
     │   ├── cabaleiro/          quieto, andando-1, andando-2, ataque
     │   ├── martelon/           quieto, andando-1, andando-2, ataque
@@ -46,7 +46,7 @@ Tamaños que usa ahora (puedes usar otros, pero iguales dentro de la misma carpe
 
 | Carpeta | Tamaño |
 |---|---|
-| personaxes/dragon | 512 × 256 (el dragón a la izquierda del centro, deja hueco a la derecha para la llamarada) |
+| personaxes/dragon | 700 × 420 (el cuerpo en el centro; en `lume` la llamarada sale hacia la derecha) |
 | personaxes/aldean, arqueiros | 256 × 256 |
 | personaxes/cabaleiro, martelon | 288 × 256 |
 | casas | 320 × 300 |

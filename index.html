@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chamuscón</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: travesura medieval cómica, xogo de mesa cooperativo
+   IDEA: unha mesa de madeira co taboleiro de 5x5 cadros e as cartas ao lado
+   PICTURE: o taboleiro debuxado, co dragón, a aldea e as pezas
+   COLOUR and TYPE: verde bosque, madeira, pergamiño, lume laranxa; Pirata One + Rubik
+   LAYOUT: título e bandeira; taboleiro e panel de quenda (lado a lado en pantallas grandes) */
+:root{color-scheme:light dark;--bg:light-dark(#24442a,#13261a);--wood:#6b4423;--wood2:#8a5a2e;--dark:#3b2412;--parch:#f4e4bc;--ink:#fdf3dc;--ink2:light-dark(#d8e8c8,#b9cbb0);--fire:#ff7a1a;--fire2:#ffd23f;--brown:#3a2410}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--fire2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1120px;margin:0 auto;padding:12px max(3vw,10px) 28px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.hbtns{margin-inline-start:auto}
+h1{font:400 clamp(34px,6vw,50px)/1.05 "Pirata One",serif;margin:0;color:var(--fire2);text-shadow:0 3px 0 #8a2a0e,0 6px 14px rgba(0,0,0,.4)}
+.sub{margin:2px 0 0;color:var(--ink2);font-size:15px}
+.hbtns{display:flex;gap:8px;align-items:center}
+.flags{position:relative}
+.flagbtn{width:52px;height:44px;border:2px solid var(--wood2);border-radius:10px;background:var(--wood);padding:6px;display:grid;place-items:center}
+.flagbtn svg{width:36px;height:24px;border-radius:3px;display:block;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.flaglist{position:absolute;right:0;top:50px;display:none;flex-direction:column;gap:6px;background:var(--wood);border:2px solid var(--wood2);border-radius:10px;padding:6px;z-index:20}
+.flaglist.open{display:flex}
+.tool{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #2a170a;background:var(--dark);color:var(--ink);font-weight:600}
+</style>
+<div class="wrap">
+<header>
+  <div><h1>Chamuscón</h1><p class="sub" id="tSub"></p></div>
+  <div class="hbtns"><button class="tool" id="bRules"></button><button class="tool ib" id="bMusic"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="6.5" cy="18" r="3" fill="currentColor"/><circle cx="17.5" cy="16" r="3" fill="currentColor"/></svg></button><button class="tool ib" id="bSound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8q3 4 0 8M18.5 5.5q5 6.5 0 13" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  <div class="flags"><button class="flagbtn" id="flagCur" aria-label="Idioma"></button><div class="flaglist" id="flagList"></div></div></div>
+</header>
+
+<style>
+.game{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.game{grid-template-columns:minmax(0,1fr) 360px;align-items:start}}
+.board{background:linear-gradient(var(--wood2),var(--wood));border-radius:16px;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.15)}
+.stage{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#4f8235;max-width:640px;margin:0 auto}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;display:block}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(20,12,4,.6);padding:14px;z-index:5}
+.ov[hidden]{display:none}
+.card{background:var(--parch);color:var(--brown);border-radius:12px;padding:18px 20px;max-width:400px;width:100%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.5);border:3px solid #c9a86a;max-height:100%;overflow:auto}
+.card h2{font:400 34px/1.05 "Pirata One",serif;margin:0 0 8px;color:#a8320f}
+.card p{margin:0 0 12px;font-size:15px}
+.card ul{text-align:start;padding-inline-start:18px;margin:0 0 12px;font-size:14px}
+.card li{margin-bottom:5px}
+.go{background:var(--fire);color:#2a1200;border:0;border-radius:10px;padding:12px 24px;font-weight:800;font-size:17px;min-height:44px;box-shadow:0 4px 0 #a8460a}
+.go:active{transform:translateY(2px);box-shadow:0 2px 0 #a8460a}
+.go:disabled{opacity:.4;cursor:default}
+.sec{font:400 24px/1.1 "Pirata One",serif;color:#a8320f;margin:16px 0 6px;border-top:2px dashed #c9a86a;padding-top:12px}
+.card .sec:first-of-type{border-top:0;padding-top:0}
+.small{font-size:13px!important;color:#6b5030}
+.in{display:block;width:100%;min-height:44px;font:16px Rubik,sans-serif;border:2px solid #c9a86a;border-radius:10px;padding:0 12px;margin:0 0 8px;background:#fffaf0;color:var(--brown)}
+.joinrow{display:flex;gap:8px;margin-top:10px}.joinrow .in{margin:0;text-transform:uppercase}
+.go2{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid #a8460a;background:#fff3dc;color:#7a2a0a;font-weight:800;flex:none}
+.err{color:#b3261e!important;font-weight:600;min-height:1em;margin-top:8px!important}
+.code{font:400 54px/1 "Pirata One",serif!important;color:#a8320f;letter-spacing:6px}
+.pl{list-style:none;padding:0!important;margin:0 0 12px!important;font-weight:600;text-align:center!important}
+.wait{margin:0;padding:12px;border-radius:10px;background:rgba(0,0,0,.25);color:var(--fire2);font-weight:600;text-align:center}
+.nums{display:flex;gap:6px;justify-content:center;margin:0 0 14px;flex-wrap:wrap}
+.nums button{width:44px;height:44px;border-radius:10px;border:2px solid #c9a86a;background:#fff8e6;color:var(--brown);font-weight:800}
+.nums button.on{background:var(--fire);border-color:#a8460a}
+</style>
+<div class="game">
+<div class="board">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="ov" id="ov"><div class="card" id="ovCard"></div></div>
+  </div>
+</div>
+
+<style>
+.side{background:var(--dark);border:2px solid #2a170a;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.who{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.who h3{margin:0;font:400 28px/1.05 "Pirata One",serif;color:var(--fire2)}
+.phase{font-size:13px;color:var(--ink2)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:rgba(0,0,0,.25);border-radius:10px;padding:6px 8px;text-align:center}
+.stat small{display:block;font-size:13px;color:var(--ink2)}
+.stat b{font-size:22px;color:var(--fire2);white-space:nowrap}
+.belly{display:flex;justify-content:center;gap:3px;min-height:26px;align-items:center;flex-wrap:wrap}
+.belly i{width:12px;height:18px;border-radius:6px 6px 3px 3px;background:#f0c79e;box-shadow:inset 0 -8px 0 #3d7cc9;display:block}
+.belly em{font-style:normal;color:#ff8a8a;font-weight:800;font-size:13px}
+.decks{font-size:13px;color:var(--ink2);display:flex;gap:12px;flex-wrap:wrap}
+.kp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pc{background:var(--parch);color:var(--brown);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.35;border:2px solid #c9a86a;text-align:start}
+.pc b{display:block;font-size:15px;color:#7a2a0a}
+.pc.item.spent{opacity:.55}
+.pc .rc{display:block;margin-top:4px;color:#6b5030;font-style:italic}
+.pc button{margin-top:6px;min-height:36px;padding:0 12px;border-radius:8px;border:0;background:var(--fire);font-weight:800;color:#2a1200}
+.pc button:disabled{opacity:.4}
+.lab{font-size:13px;color:var(--ink2);margin:0 0 6px}
+.hand{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ac{background:var(--parch);color:var(--brown);border:3px solid #c9a86a;border-radius:12px;padding:10px;text-align:start;display:flex;flex-direction:column;gap:4px;min-height:120px}
+.ac.hm{border-color:#7b8796;background:#e8ebee}
+.ac .nm{font:400 22px/1.05 "Pirata One",serif;color:#a8320f}
+.ac .apb{align-self:flex-start;background:var(--fire);color:#2a1200;font-weight:800;border-radius:20px;padding:1px 10px;font-size:14px}
+.ac .ds{font-size:13px;flex:1}
+.ac .row{display:flex;gap:6px;flex-wrap:wrap}
+.ac .row button{min-height:38px;padding:0 10px;border-radius:8px;border:0;font-weight:700}
+.ac .play{background:var(--fire);color:#2a1200}
+.ac .disc{background:#d9c49a;color:var(--brown)}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.acts button{min-height:46px;border-radius:10px;border:2px solid #2a170a;background:#5a3a1c;color:var(--ink);font-weight:700;font-size:14px;padding:4px 8px;line-height:1.15}
+.acts button.sp{background:#8a3b12;border-color:#ff9a3d}
+.acts button.end{grid-column:1/-1;background:var(--fire);color:#2a1200}
+.acts button:disabled{opacity:.35;cursor:default}
+.hint{font-size:13px;color:var(--fire2);min-height:1em;margin:0}
+.mov{background:rgba(0,0,0,.25);border-radius:10px;padding:8px 10px;font-size:14px;display:flex;flex-direction:column;gap:4px}
+.mov .lab{margin:0;color:var(--fire2);font-weight:600}
+.mrow{display:flex;gap:8px;align-items:center;line-height:1.3}.mrow .ico{flex:none;width:34px;height:26px;background:#f4e4bc;border-radius:6px}
+.art{width:100%;height:auto;display:block;background:linear-gradient(#cfe3b0,#a9cf86);border-radius:8px;border:1px solid #c9a86a;margin-bottom:4px}
+.ac.hm .art{background:#dfe3e6}
+.ico{width:30px;height:22px;flex:none}
+.acts button{display:flex;align-items:center;justify-content:center;gap:6px;text-align:start}
+.acts button .ico{background:#f4e4bc;border-radius:5px;padding:1px}
+.pips{display:flex;gap:1px;justify-content:center}.pips svg{width:10px;height:14px}
+.chips{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--ink2)}
+.chips b{background:#8a3b12;color:var(--ink);border-radius:20px;padding:2px 10px;font-weight:600}
+.ib svg{width:22px;height:22px;display:block}.tool.off{opacity:.4}.tool.off svg{filter:grayscale(1)}
+.board{background:repeating-linear-gradient(90deg,rgba(0,0,0,.06) 0 2px,transparent 2px 22px),linear-gradient(var(--wood2),var(--wood))!important}
+.stage{box-shadow:0 0 0 3px #3b2412,inset 0 0 18px rgba(0,0,0,.35)}
+.ac{box-shadow:none;border:0!important;background:var(--frame) center/100% 100% no-repeat!important;padding:16px 14px 14px!important;filter:drop-shadow(0 3px 2px rgba(0,0,0,.35))}
+.art2{display:block;width:100%;aspect-ratio:480/255;object-fit:cover;border-radius:8px;border:1px solid #b8955a;margin-bottom:4px}
+.ic2{display:inline-block;width:28px;height:28px;object-fit:contain;vertical-align:middle;flex:none}
+.stat small .ic2{width:22px;height:22px;margin-inline-end:2px}
+.mov b{color:var(--fire2)}
+.arr{font-weight:800;font-size:18px;letter-spacing:2px;color:var(--fire2)}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--ink2);display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto}
+.log li:first-child{color:var(--ink);font-weight:600}
+.kpd summary{cursor:pointer;font-size:13px;color:var(--ink2);min-height:32px;display:flex;align-items:center}
+.kpd[open] summary{margin-bottom:6px}
+.acts .itm{background:#1f5f7a;border-color:#7fd0f0}
+@media(max-width:899px){
+ .art2{aspect-ratio:auto;height:56px}
+ .acts button{flex-direction:column;gap:1px;min-height:56px!important;text-align:center}.acts button .ico{width:26px;height:19px}.art{max-height:40px}
+ h1{font-size:26px!important;white-space:nowrap}.hbtns .tool{padding:0 9px;min-width:44px}.ib svg{width:20px;height:20px}.pips{display:none}
+ .wrap{padding:8px 8px 20px}header{margin-bottom:6px;flex-wrap:nowrap}h1{font-size:30px}.sub{display:none}
+ .hbtns{gap:6px}.tool{padding:0 10px}.board{padding:6px;border-radius:12px}
+ .stage{width:min(100%,56svh);max-width:none}
+ .side{padding:10px;gap:8px;border-radius:12px}
+ .who h3{font-size:22px}.stats{gap:6px}.stat{padding:3px 6px}.stat b{font-size:18px}.stat small{font-size:12px}
+ .ac{min-height:0;padding:8px;gap:3px}.ac .nm{font-size:19px}.ac .ds{font-size:12px;line-height:1.3}.ac .row button{min-height:36px;flex:1 1 auto;padding:0 4px;font-size:13px}.belly{flex-wrap:nowrap;gap:2px}.hint:empty{display:none}
+ .acts{gap:6px}.acts button{min-height:42px;font-size:13px}
+ .stat{display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px}.stat small{display:inline}.belly i{width:9px;height:14px}
+ .who h3{font-size:20px}.lab{margin-bottom:4px;font-size:12px}
+ .acts{grid-template-columns:repeat(3,minmax(0,1fr))}.acts button{min-height:44px;font-size:12.5px;padding:2px 4px}.acts button:disabled{display:none}
+ .ac .nm{font-size:18px}.ac .apb{font-size:12px}
+ .log{max-height:64px}.mov{font-size:13px;padding:6px 8px}.foot{display:none}
+}
+.foot{margin-top:18px;font-size:13px;color:var(--ink2);opacity:.85;max-width:70ch}
+</style>
+<div class="side" id="side"></div>
+</div>
+<p class="foot" id="tFoot"></p>
+</div>
+
+<script>
+{
+/* ================= TEXTOS ================= */
+const T={
+gl:{sub:"Xogo de mesa cooperativo: queimade a aldea xuntos",rules:"Regras",players:"Cantas persoas xogan?",solo:"Se xogas só, alternas dúas mans.",start:"Comezar",close:"Pechar",
+turn:"Quenda",phase1:"Fase 1: o dragón",phase2:"Fase 2: a aldea contraataca",phaseEnd:"Fin da quenda",ap:"PA",belly:"Barriga",void:"Alén",actDeck:"Accións",movDeck:"Movemento",hand:"A túa man: xoga unha (descartar dá 2 PA)",play:"Xogar",discard:"Descartar",
+burnTile:"Queimar cadro",burnCottage:"Queimar casa",burnPeasant:"Queimar aldeán",chomp:"Comer aldeán",burrow:"Túnel",hide:"Agocharse",end:"Rematar accións",next:"Seguinte quenda",
+keeper:"Gardián",item:"Obxecto",use:"Usar",pick:"Toca un cadro iluminado.",cancel:"Cancelar",free:"gratis",spentW:"gastado",
+win:"Vitoria!",winTxt:"Toda a aldea arde e non queda ninguén. O dragón está orgulloso.",flip:"Vitoria de voltear a mesa!",flipTxt:"Mesmo derrotado, a rabia do dragón arrasouno todo.",lose:"Acabouse!",loseTxt:"O dragón marchou enfadado. Volvede tentalo.",again:"Outra partida",rage:"RABIA DE LUME!",
+moveCard:"Carta de movemento",wants:"aldeáns",repair:"e reparan",path:"Camiño",passTo:"Pásalle o móbil a",ready:"Listo",player:"Xogador",
+needCot:"Para queimar a casa, primeiro queima o seu cadro e todos os de arredor.",needLake:"A lagoa só arde se os cadros dos lados están queimados.",
+noCards:"Non quedan cartas de acción.",goal:"Obxectivo: os 25 cadros queimados, as 3 casas queimadas e ningún aldeán no taboleiro.",
+L:{draw:"{p} colle carta.",play:"Xoga «{c}»: {n} PA.",disc:"Descarta unha carta: 2 PA.",move:"O dragón móvese.",dmgK:"Un cabaleiro fire o dragón!",dmgA:"Frechado!",blocked:"O dano queda bloqueado.",zero:"Barriga baleira! Un golpe máis e acabouse.",
+chomp:"Ñam! Un aldeán á barriga.",burnT:"Cadro queimado.",burnC:"Casa queimada!",flame:"Un aldeán arde e corre!",lake:"O aldeán salvouse na lagoa.",void:"O aldeán vai ao Alén.",spawn:"Saen {n} aldeáns das casas.",
+pmove:"Os aldeáns camiñan cara ao {d}.",prep:"Os aldeáns reparan os cadros.",kmove:"Os cabaleiros avanzan.",krep:"Un cabaleiro arranxa unha casa.",shoot:"O arqueiro dispara.",hide:"O dragón agóchase no monte.",burrow:"O dragón métese no túnel.",
+hamIn:"Aparece O Martelón!",hamMove:"O Martelón móvese.",hamDeck:"As cartas do Martelón entran no mazo.",item:"Usa {c}.",recharge:"{c} recárgase.",rage:"O dragón perde e entra en rabia!"},
+dirs:{N:"norte",S:"sur",E:"leste",W:"oeste"},
+R:["Xogades todos xuntos. Por quendas, cada persoa manexa o dragón.","Fase 1: colles unha carta de acción e xogas unha das dúas que tes. Dáche PA (puntos de acción) e ás veces un poder.","Cada PA serve para: moverse a un cadro veciño, comer un aldeán do teu cadro (sumas vida), queimar o cadro, a casa ou un aldeán onde estás, usar un túnel ou agocharte nun monte.","Unha casa só arde se o seu cadro e todos os de arredor (diagonais incluídas) xa están queimados. A lagoa só arde se os seus lados están queimados.","Un aldeán queimado corre en chamas e queima todo ao seu paso. Se chega á lagoa, salvase.","Fase 2: sae unha carta de movemento. Saen aldeáns das casas (tirando da barriga do dragón!), camiñan, os cabaleiros avanzan e arranxan casas, e o arqueiro dispara en liña.","A barriga é a vida. Cada golpe manda un aldeán ao Alén. Con 0, outro golpe e o dragón entra en rabia: 5 camiños arrasándoo todo. Se así o queima todo, gañades igual!","Os inimigos que saen por un bordo entran polo contrario. Ao primeiro golpe aparece O Martelón, un terceiro cabaleiro."],
+foot:"Versión dixital inspirada nas regras dun xogo de mesa de dragóns queimadores. Personaxes, cartas e mapa orixinais."},
+es:{sub:"Juego de mesa cooperativo: quemad la aldea juntos",rules:"Reglas",players:"¿Cuántas personas juegan?",solo:"Si juegas solo, alternas dos manos.",start:"Empezar",close:"Cerrar",
+turn:"Turno",phase1:"Fase 1: el dragón",phase2:"Fase 2: la aldea contraataca",phaseEnd:"Fin del turno",ap:"PA",belly:"Tripa",void:"Más allá",actDeck:"Acciones",movDeck:"Movimiento",hand:"Tu mano: juega una (descartar da 2 PA)",play:"Jugar",discard:"Descartar",
+burnTile:"Quemar casilla",burnCottage:"Quemar casa",burnPeasant:"Quemar aldeano",chomp:"Comer aldeano",burrow:"Túnel",hide:"Esconderse",end:"Terminar acciones",next:"Siguiente turno",
+keeper:"Guardián",item:"Objeto",use:"Usar",pick:"Toca una casilla iluminada.",cancel:"Cancelar",free:"gratis",spentW:"gastado",
+win:"¡Victoria!",winTxt:"Toda la aldea arde y no queda nadie. El dragón está orgulloso.",flip:"¡Victoria de volcar la mesa!",flipTxt:"Incluso derrotado, la rabia del dragón lo arrasó todo.",lose:"¡Se acabó!",loseTxt:"El dragón se fue enfadado. Volved a intentarlo.",again:"Otra partida",rage:"¡RABIA DE FUEGO!",
+moveCard:"Carta de movimiento",wants:"aldeanos",repair:"y reparan",path:"Camino",passTo:"Pásale el móvil a",ready:"Listo",player:"Jugador",
+needCot:"Para quemar la casa, primero quema su casilla y todas las de alrededor.",needLake:"El lago solo arde si las casillas de los lados están quemadas.",
+noCards:"No quedan cartas de acción.",goal:"Objetivo: las 25 casillas quemadas, las 3 casas quemadas y ningún aldeano en el tablero.",
+L:{draw:"{p} roba carta.",play:"Juega «{c}»: {n} PA.",disc:"Descarta una carta: 2 PA.",move:"El dragón se mueve.",dmgK:"¡Un caballero hiere al dragón!",dmgA:"¡Flechazo!",blocked:"El daño queda bloqueado.",zero:"¡Tripa vacía! Un golpe más y se acabó.",
+chomp:"¡Ñam! Un aldeano a la tripa.",burnT:"Casilla quemada.",burnC:"¡Casa quemada!",flame:"¡Un aldeano arde y corre!",lake:"El aldeano se salvó en el lago.",void:"El aldeano va al Más allá.",spawn:"Salen {n} aldeanos de las casas.",
+pmove:"Los aldeanos caminan hacia el {d}.",prep:"Los aldeanos reparan las casillas.",kmove:"Los caballeros avanzan.",krep:"Un caballero arregla una casa.",shoot:"El arquero dispara.",hide:"El dragón se esconde en el monte.",burrow:"El dragón se mete en el túnel.",
+hamIn:"¡Aparece El Martillón!",hamMove:"El Martillón se mueve.",hamDeck:"Las cartas del Martillón entran en el mazo.",item:"Usa {c}.",recharge:"{c} se recarga.",rage:"¡El dragón pierde y entra en rabia!"},
+dirs:{N:"norte",S:"sur",E:"este",W:"oeste"},
+R:["Jugáis todos juntos. Por turnos, cada persona maneja al dragón.","Fase 1: robas una carta de acción y juegas una de las dos que tienes. Te da PA (puntos de acción) y a veces un poder.","Cada PA sirve para: moverte a una casilla vecina, comer un aldeano de tu casilla (sumas vida), quemar la casilla, la casa o un aldeano donde estás, usar un túnel o esconderte en un monte.","Una casa solo arde si su casilla y todas las de alrededor (diagonales incluidas) ya están quemadas. El lago solo arde si sus lados están quemados.","Un aldeano quemado corre en llamas y quema todo a su paso. Si llega al lago, se salva.","Fase 2: sale una carta de movimiento. Salen aldeanos de las casas (¡tirando de la tripa del dragón!), caminan, los caballeros avanzan y arreglan casas, y el arquero dispara en línea.","La tripa es la vida. Cada golpe manda un aldeano al Más allá. Con 0, otro golpe y el dragón entra en rabia: 5 caminos arrasándolo todo. ¡Si así lo quema todo, ganáis igual!","Los enemigos que salen por un borde entran por el contrario. Al primer golpe aparece El Martillón, un tercer caballero."],
+foot:"Versión digital inspirada en las reglas de un juego de mesa de dragones quemadores. Personajes, cartas y mapa originales."},
+ca:{sub:"Joc de taula cooperatiu: cremeu el poble junts",rules:"Regles",players:"Quantes persones hi juguen?",solo:"Si jugues sol, alternes dues mans.",start:"Comença",close:"Tanca",
+turn:"Torn",phase1:"Fase 1: el drac",phase2:"Fase 2: el poble contraataca",phaseEnd:"Fi del torn",ap:"PA",belly:"Panxa",void:"Més enllà",actDeck:"Accions",movDeck:"Moviment",hand:"La teva mà: juga'n una (descartar dona 2 PA)",play:"Juga",discard:"Descarta",
+burnTile:"Crema casella",burnCottage:"Crema casa",burnPeasant:"Crema pagès",chomp:"Menja pagès",burrow:"Túnel",hide:"Amaga't",end:"Acaba accions",next:"Torn següent",
+keeper:"Guardià",item:"Objecte",use:"Fes servir",pick:"Toca una casella il·luminada.",cancel:"Cancel·la",free:"gratis",spentW:"gastat",
+win:"Victòria!",winTxt:"Tot el poble crema i no hi queda ningú. El drac n'està orgullós.",flip:"Victòria de girar la taula!",flipTxt:"Fins i tot derrotat, la ràbia del drac ho ha arrasat tot.",lose:"S'ha acabat!",loseTxt:"El drac se n'ha anat enfadat. Torneu-ho a provar.",again:"Una altra partida",rage:"RÀBIA DE FOC!",
+moveCard:"Carta de moviment",wants:"pagesos",repair:"i reparen",path:"Camí",passTo:"Passa el mòbil a",ready:"Fet",player:"Jugador",
+needCot:"Per cremar la casa, primer crema la seva casella i totes les del voltant.",needLake:"El llac només crema si les caselles dels costats estan cremades.",
+noCards:"No queden cartes d'acció.",goal:"Objectiu: les 25 caselles cremades, les 3 cases cremades i cap pagès al tauler.",
+L:{draw:"{p} agafa carta.",play:"Juga «{c}»: {n} PA.",disc:"Descarta una carta: 2 PA.",move:"El drac es mou.",dmgK:"Un cavaller fereix el drac!",dmgA:"Fletxada!",blocked:"El dany queda bloquejat.",zero:"Panxa buida! Un cop més i s'ha acabat.",
+chomp:"Nyam! Un pagès a la panxa.",burnT:"Casella cremada.",burnC:"Casa cremada!",flame:"Un pagès crema i corre!",lake:"El pagès s'ha salvat al llac.",void:"El pagès va al Més enllà.",spawn:"Surten {n} pagesos de les cases.",
+pmove:"Els pagesos caminen cap al {d}.",prep:"Els pagesos reparen les caselles.",kmove:"Els cavallers avancen.",krep:"Un cavaller arregla una casa.",shoot:"L'arquer dispara.",hide:"El drac s'amaga a la muntanya.",burrow:"El drac es fica al túnel.",
+hamIn:"Apareix El Martellot!",hamMove:"El Martellot es mou.",hamDeck:"Les cartes del Martellot entren al mall.",item:"Fa servir {c}.",recharge:"{c} es recarrega.",rage:"El drac perd i entra en ràbia!"},
+dirs:{N:"nord",S:"sud",E:"est",W:"oest"},
+R:["Jugueu tots junts. Per torns, cada persona mou el drac.","Fase 1: agafes una carta d'acció i en jugues una de les dues que tens. Et dona PA (punts d'acció) i de vegades un poder.","Cada PA serveix per: moure't a una casella veïna, menjar un pagès de la teva casella (sumes vida), cremar la casella, la casa o un pagès on ets, fer servir un túnel o amagar-te en una muntanya.","Una casa només crema si la seva casella i totes les del voltant (diagonals incloses) ja estan cremades. El llac només crema si els seus costats estan cremats.","Un pagès cremat corre en flames i ho crema tot al seu pas. Si arriba al llac, se salva.","Fase 2: surt una carta de moviment. Surten pagesos de les cases (tibant de la panxa del drac!), caminen, els cavallers avancen i arreglen cases, i l'arquer dispara en línia.","La panxa és la vida. Cada cop envia un pagès al Més enllà. Amb 0, un altre cop i el drac entra en ràbia: 5 camins arrasant-ho tot. Si així ho crema tot, guanyeu igualment!","Els enemics que surten per una vora entren per la contrària. Al primer cop apareix El Martellot, un tercer cavaller."],
+foot:"Versió digital inspirada en les regles d'un joc de taula de dracs cremadors. Personatges, cartes i mapa originals."},
+eu:{sub:"Mahai-joko kooperatiboa: erre herria denok batera",rules:"Arauak",players:"Zenbat lagunek jokatzen dute?",solo:"Bakarrik jokatuz gero, bi esku txandakatzen dituzu.",start:"Hasi",close:"Itxi",
+turn:"Txanda",phase1:"1. fasea: herensugea",phase2:"2. fasea: herriak erasotzen du",phaseEnd:"Txandaren amaiera",ap:"EP",belly:"Sabela",void:"Haraindia",actDeck:"Ekintzak",movDeck:"Mugimendua",hand:"Zure eskua: jokatu bat (baztertzeak 2 EP ematen ditu)",play:"Jokatu",discard:"Baztertu",
+burnTile:"Erre laukia",burnCottage:"Erre etxea",burnPeasant:"Erre nekazaria",chomp:"Jan nekazaria",burrow:"Tunela",hide:"Ezkutatu",end:"Amaitu ekintzak",next:"Hurrengo txanda",
+keeper:"Zaindaria",item:"Objektua",use:"Erabili",pick:"Ukitu argiztatutako lauki bat.",cancel:"Utzi",free:"doan",spentW:"erabilita",
+win:"Garaipena!",winTxt:"Herri osoa sutan dago eta ez da inor geratzen. Herensugea harro dago.",flip:"Mahaia iraultzeko garaipena!",flipTxt:"Garaituta ere, herensugearen amorruak dena suntsitu du.",lose:"Amaitu da!",loseTxt:"Herensugea haserre joan da. Saiatu berriro.",again:"Beste partida bat",rage:"SU AMORRUA!",
+moveCard:"Mugimendu karta",wants:"nekazari",repair:"eta konpontzen dute",path:"Bidea",passTo:"Eman mugikorra:",ready:"Prest",player:"Jokalaria",
+needCot:"Etxea erretzeko, lehenik erre bere laukia eta inguruko guztiak.",needLake:"Aintzirak alboetako laukiak erreta daudenean bakarrik erretzen du.",
+noCards:"Ez da ekintza kartarik geratzen.",goal:"Helburua: 25 laukiak erreta, 3 etxeak erreta eta taulan nekazaririk ez.",
+L:{draw:"{p}: karta bat hartu du.",play:"«{c}» jokatu du: {n} EP.",disc:"Karta bat baztertu du: 2 EP.",move:"Herensugea mugitzen da.",dmgK:"Zaldun batek herensugea zauritu du!",dmgA:"Gezia!",blocked:"Kaltea blokeatuta.",zero:"Sabela hutsik! Beste kolpe bat eta amaitu da.",
+chomp:"Mmm! Nekazari bat sabelera.",burnT:"Laukia erreta.",burnC:"Etxea erreta!",flame:"Nekazari bat sutan dago eta korrika doa!",lake:"Nekazaria aintziran salbatu da.",void:"Nekazaria Haraindira doa.",spawn:"{n} nekazari atera dira etxeetatik.",
+pmove:"Nekazariak {d}rantz doaz.",prep:"Nekazariek laukiak konpontzen dituzte.",kmove:"Zaldunak aurrera doaz.",krep:"Zaldun batek etxe bat konpondu du.",shoot:"Arkulariak tiro egin du.",hide:"Herensugea mendian ezkutatu da.",burrow:"Herensugea tunelean sartu da.",
+hamIn:"Mailukaria agertu da!",hamMove:"Mailukaria mugitzen da.",hamDeck:"Mailukariaren kartak sortan sartu dira.",item:"{c} erabili du.",recharge:"{c} kargatu da.",rage:"Herensugeak galdu du eta amorratu egin da!"},
+dirs:{N:"ipar",S:"hego",E:"ekialde",W:"mendebalde"},
+R:["Denok batera jokatzen duzue. Txandaka, bakoitzak herensugea gidatzen du.","1. fasea: ekintza karta bat hartu eta dituzun bietako bat jokatzen duzu. EP (ekintza puntuak) ematen dizkizu, eta batzuetan botere bat.","EP bakoitzak balio du: ondoko laukira mugitzeko, zure laukiko nekazari bat jateko (bizitza irabazten duzu), zauden laukia, etxea edo nekazaria erretzeko, tunela erabiltzeko edo mendian ezkutatzeko.","Etxe batek bere laukia eta inguruko guztiak (diagonalak barne) erreta daudenean bakarrik erretzen du. Aintzirak alboak erreta daudenean bakarrik.","Erretako nekazariak sutan korrika egiten du eta bidean dena erretzen du. Aintzirara iristen bada, salbatzen da.","2. fasea: mugimendu karta bat ateratzen da. Nekazariak etxeetatik ateratzen dira (herensugearen sabeletik!), ibiltzen dira, zaldunek aurrera egin eta etxeak konpontzen dituzte, eta arkulariak lerroan tiro egiten du.","Sabela bizitza da. Kolpe bakoitzak nekazari bat Haraindira bidaltzen du. 0rekin, beste kolpe batek amorratu egiten du: 5 bide dena suntsituz. Horrela dena erretzen badu, irabazi egiten duzue!","Ertz batetik ateratzen diren etsaiak kontrako aldetik sartzen dira. Lehen kolpean Mailukaria agertzen da, hirugarren zaldun bat."],
+foot:"Herensuge erretzaileen mahai-joko baten arauetan oinarritutako bertsio digitala. Pertsonaia, karta eta mapa originalak."}};
+
+Object.assign(T.gl,{local:"Neste móbil",onlineT:"En liña (cada quen no seu móbil)",name:"O teu nome",create:"Crear partida",code:"Código",join:"Unirse",lobbyT:"Partida",share:"Pásalle este código ao resto para que se unan:",waitHost:"Agardando a que quen creou a partida a comece…",startOnline:"Comezar partida",need2:"Fan falta polo menos 2 persoas.",waitTurn:"Agardando a {p}…",errOnline:"Non se puido conectar. O modo en liña funciona na versión publicada en Vercel, non dentro de Claude.",errCode:"Non existe esa partida.",errStarted:"Esa partida xa comezou e ese nome non está nela.",errFull:"A partida está chea.",rejoin:"Volver á partida",you:"(ti)",needName:"Escribe o teu nome.",leave:"Saír"});
+Object.assign(T.es,{local:"En este móvil",onlineT:"En línea (cada uno en su móvil)",name:"Tu nombre",create:"Crear partida",code:"Código",join:"Unirse",lobbyT:"Partida",share:"Pásale este código al resto para que se unan:",waitHost:"Esperando a que quien creó la partida la empiece…",startOnline:"Empezar partida",need2:"Hacen falta al menos 2 personas.",waitTurn:"Esperando a {p}…",errOnline:"No se pudo conectar. El modo en línea funciona en la versión publicada en Vercel, no dentro de Claude.",errCode:"No existe esa partida.",errStarted:"Esa partida ya empezó y ese nombre no está en ella.",errFull:"La partida está llena.",rejoin:"Volver a la partida",you:"(tú)",needName:"Escribe tu nombre.",leave:"Salir"});
+Object.assign(T.ca,{local:"En aquest mòbil",onlineT:"En línia (cadascú al seu mòbil)",name:"El teu nom",create:"Crea partida",code:"Codi",join:"Uneix-t'hi",lobbyT:"Partida",share:"Passa aquest codi a la resta perquè s'hi uneixin:",waitHost:"Esperant que qui ha creat la partida la comenci…",startOnline:"Comença la partida",need2:"Calen almenys 2 persones.",waitTurn:"Esperant {p}…",errOnline:"No s'ha pogut connectar. El mode en línia funciona a la versió publicada a Vercel, no dins de Claude.",errCode:"Aquesta partida no existeix.",errStarted:"Aquesta partida ja ha començat i aquest nom no hi és.",errFull:"La partida és plena.",rejoin:"Torna a la partida",you:"(tu)",needName:"Escriu el teu nom.",leave:"Surt"});
+Object.assign(T.eu,{local:"Mugikor honetan",onlineT:"Sarean (bakoitza bere mugikorrean)",name:"Zure izena",create:"Sortu partida",code:"Kodea",join:"Batu",lobbyT:"Partida",share:"Eman kode hau besteei batu daitezen:",waitHost:"Partida sortu duenak hasteko zain…",startOnline:"Hasi partida",need2:"Gutxienez 2 lagun behar dira.",waitTurn:"{p}ren zain…",errOnline:"Ezin izan da konektatu. Sareko moduak Vercelen argitaratutako bertsioan funtzionatzen du, ez Clauderen barruan.",errCode:"Partida hori ez dago.",errStarted:"Partida hori hasita dago eta izen hori ez dago bertan.",errFull:"Partida beteta dago.",rejoin:"Itzuli partidara",you:"(zu)",needName:"Idatzi zure izena.",leave:"Irten"});
+/* Cartas, gardiáns e obxectos (orixinais) */
+const CARDS={
+lume:{ap:3,n:{gl:"Lume",es:"Fuego",ca:"Foc",eu:"Sua"},d:{gl:"Só PA.",es:"Solo PA.",ca:"Només PA.",eu:"EP soilik."}},
+faisca:{ap:2,n:{gl:"Faísca",es:"Chispa",ca:"Espurna",eu:"Txinparta"},d:{gl:"Unha vez: queima gratis calquera cadro do taboleiro.",es:"Una vez: quema gratis cualquier casilla del tablero.",ca:"Un cop: crema gratis qualsevol casella del tauler.",eu:"Behin: erre doan taulako edozein lauki."}},
+bafa:{ap:2,n:{gl:"Bafarada",es:"Bocanada",ca:"Alenada",eu:"Arnasaldia"},d:{gl:"Unha vez: queima gratis un cadro veciño.",es:"Una vez: quema gratis una casilla vecina.",ca:"Un cop: crema gratis una casella veïna.",eu:"Behin: erre doan ondoko lauki bat."}},
+voo:{ap:2,n:{gl:"Voo",es:"Vuelo",ca:"Vol",eu:"Hegaldia"},d:{gl:"Unha vez: voa gratis a calquera cadro.",es:"Una vez: vuela gratis a cualquier casilla.",ca:"Un cop: vola gratis a qualsevol casella.",eu:"Behin: hegan egin doan edozein laukira."}},
+fame:{ap:3,n:{gl:"Barriga baleira",es:"Tripa vacía",ca:"Panxa buida",eu:"Sabel hutsa"},d:{gl:"Comer aldeáns non gasta PA nesta quenda.",es:"Comer aldeanos no gasta PA este turno.",ca:"Menjar pagesos no gasta PA aquest torn.",eu:"Nekazariak jateak ez du EPrik kostatzen txanda honetan."}},
+neboa:{ap:2,n:{gl:"Néboa",es:"Niebla",ca:"Boira",eu:"Lainoa"},d:{gl:"Os cabaleiros non se moven nesta quenda.",es:"Los caballeros no se mueven este turno.",ca:"Els cavallers no es mouen aquest torn.",eu:"Zaldunak ez dira mugitzen txanda honetan."}},
+sono:{ap:2,n:{gl:"Arqueiro durmido",es:"Arquero dormido",ca:"Arquer adormit",eu:"Arkulari lotia"},d:{gl:"O arqueiro non dispara nesta quenda.",es:"El arquero no dispara este turno.",ca:"L'arquer no dispara aquest torn.",eu:"Arkulariak ez du tirorik egiten txanda honetan."}},
+folga:{ap:2,n:{gl:"Folga",es:"Huelga",ca:"Vaga",eu:"Greba"},d:{gl:"Os aldeáns non saen nin reparan nesta quenda.",es:"Los aldeanos no salen ni reparan este turno.",ca:"Els pagesos no surten ni reparen aquest torn.",eu:"Nekazariak ez dira ateratzen eta ez dute konpontzen."}},
+martelo:{ap:0,n:{gl:"O Martelón",es:"El Martillón",ca:"El Martellot",eu:"Mailukaria"},d:{gl:"Aparece ou móvese o terceiro cabaleiro.",es:"Aparece o se mueve el tercer caballero.",ca:"Apareix o es mou el tercer cavaller.",eu:"Hirugarren zalduna agertu edo mugitzen da."}}};
+const D2={
+gl:{lume:"Dáche 3 PA para gastar como queiras. Sen poder especial.",faisca:"2 PA. Ademais, unha vez: queima calquera cadro do taboleiro sen gastar PA, estea onde estea o dragón (só o terreo, non casas nin aldeáns).",bafa:"2 PA. Ademais, unha vez: queima sen gastar PA un cadro pegado ao dragón (arriba, abaixo, esquerda ou dereita).",voo:"2 PA. Ademais, unha vez: o dragón voa a calquera cadro sen gastar PA. Se aterra onde hai un cabaleiro, recibe un golpe.",fame:"3 PA. Nesta quenda comer aldeáns é gratis (0 PA).",neboa:"2 PA. Nesta quenda os cabaleiros non se moven na fase 2.",sono:"2 PA. Nesta quenda o arqueiro non dispara na fase 2.",folga:"2 PA. Nesta quenda non saen aldeáns novos das casas e os que camiñan non reparan cadros.",martelo:"Ao collela aparece no centro O Martelón (un cabaleiro máis) ou, se xa está, móvese. Despois colles outra carta."},
+es:{lume:"Te da 3 PA para gastar como quieras. Sin poder especial.",faisca:"2 PA. Además, una vez: quema cualquier casilla del tablero sin gastar PA, esté donde esté el dragón (solo el terreno, no casas ni aldeanos).",bafa:"2 PA. Además, una vez: quema sin gastar PA una casilla pegada al dragón (arriba, abajo, izquierda o derecha).",voo:"2 PA. Además, una vez: el dragón vuela a cualquier casilla sin gastar PA. Si aterriza donde hay un caballero, recibe un golpe.",fame:"3 PA. Este turno comer aldeanos es gratis (0 PA).",neboa:"2 PA. Este turno los caballeros no se mueven en la fase 2.",sono:"2 PA. Este turno el arquero no dispara en la fase 2.",folga:"2 PA. Este turno no salen aldeanos nuevos de las casas y los que caminan no reparan casillas.",martelo:"Al robarla aparece en el centro El Martillón (un caballero más) o, si ya está, se mueve. Después robas otra carta."},
+ca:{lume:"Et dona 3 PA per gastar com vulguis. Sense poder especial.",faisca:"2 PA. A més, un cop: crema qualsevol casella del tauler sense gastar PA, sigui on sigui el drac (només el terreny, no cases ni pagesos).",bafa:"2 PA. A més, un cop: crema sense gastar PA una casella tocant al drac (amunt, avall, esquerra o dreta).",voo:"2 PA. A més, un cop: el drac vola a qualsevol casella sense gastar PA. Si aterra on hi ha un cavaller, rep un cop.",fame:"3 PA. Aquest torn menjar pagesos és gratis (0 PA).",neboa:"2 PA. Aquest torn els cavallers no es mouen a la fase 2.",sono:"2 PA. Aquest torn l'arquer no dispara a la fase 2.",folga:"2 PA. Aquest torn no surten pagesos nous de les cases i els que caminen no reparen caselles.",martelo:"En agafar-la apareix al centre El Martellot (un cavaller més) o, si ja hi és, es mou. Després agafes una altra carta."},
+eu:{lume:"3 EP ematen dizkizu nahi bezala erabiltzeko. Botere berezirik gabe.",faisca:"2 EP. Gainera, behin: erre taulako edozein lauki EPrik gastatu gabe, herensugea non dagoen ere (lurra bakarrik, ez etxeak ez nekazariak).",bafa:"2 EP. Gainera, behin: erre EPrik gastatu gabe herensugearen ondoko lauki bat (gora, behera, ezkerrera edo eskuinera).",voo:"2 EP. Gainera, behin: herensugea edozein laukira hegan doa EPrik gastatu gabe. Zaldun bat dagoen lekuan lurreratzen bada, kolpea jasotzen du.",fame:"3 EP. Txanda honetan nekazariak jatea doan da (0 EP).",neboa:"2 EP. Txanda honetan zaldunak ez dira mugitzen 2. fasean.",sono:"2 EP. Txanda honetan arkulariak ez du tirorik egiten 2. fasean.",folga:"2 EP. Txanda honetan ez da nekazari berririk ateratzen etxeetatik eta ibiltzen direnek ez dituzte laukiak konpontzen.",martelo:"Hartzean, Mailukaria (beste zaldun bat) erdian agertzen da edo, bertan badago, mugitzen da. Gero beste karta bat hartzen duzu."}};
+for(const l in D2)for(const k in D2[l])CARDS[k].d[l]=D2[l][k];
+Object.assign(T.gl,{mvTitle:"Carta de movemento (fase 2)",mvSpawn:"Saen aldeáns das casas ata haber {n} no taboleiro",mvPeas:"Os aldeáns dan un paso",mvRep:"e reparan o cadro onde paran",mvKn:"Cabaleiros e arqueiro fan este camiño",active:"Activo nesta quenda:",music:"Música",sfx:"Efectos"});
+Object.assign(T.es,{mvTitle:"Carta de movimiento (fase 2)",mvSpawn:"Salen aldeanos de las casas hasta haber {n} en el tablero",mvPeas:"Los aldeanos dan un paso",mvRep:"y reparan la casilla donde paran",mvKn:"Caballeros y arquero hacen este camino",active:"Activo este turno:",music:"Música",sfx:"Efectos"});
+Object.assign(T.ca,{mvTitle:"Carta de moviment (fase 2)",mvSpawn:"Surten pagesos de les cases fins que n'hi hagi {n} al tauler",mvPeas:"Els pagesos fan un pas",mvRep:"i reparen la casella on s'aturen",mvKn:"Cavallers i arquer fan aquest camí",active:"Actiu aquest torn:",music:"Música",sfx:"Efectes"});
+Object.assign(T.eu,{mvTitle:"Mugimendu karta (2. fasea)",mvSpawn:"Nekazariak etxeetatik ateratzen dira taulan {n} egon arte",mvPeas:"Nekazariek urrats bat egiten dute",mvRep:"eta gelditzen diren laukia konpontzen dute",mvKn:"Zaldunek eta arkulariak bide hau egiten dute",active:"Aktibo txanda honetan:",music:"Musika",sfx:"Efektuak"});
+
+/* ---- mini debuxos SVG para cartas e botóns ---- */
+const tl=(x,y,f='#68a544')=>`<rect x="${x}" y="${y}" width="18" height="18" rx="2" fill="${f}" stroke="#3e6e27"/>`;
+const FLP='M0,-9 C5,-4 7,0 4,5 C3,7 -3,7 -4,5 C-7,0 -3,-3 0,-9Z';
+const fl=(x,y,s=1)=>`<path transform="translate(${x} ${y}) scale(${s})" d="${FLP}" fill="#ff7a1a"/><path transform="translate(${x} ${y+1.5*s}) scale(${s*.55})" d="${FLP}" fill="#ffd23f"/>`;
+const dg=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-5,4 Q-10,6 -12,1 L-9,3Z" fill="#3f9b3a"/><path d="M-3,-3 L-9,-9 L-8,-2Z" fill="#24662a"/><ellipse cy="1" rx="5" ry="6" fill="#3f9b3a"/><ellipse cx="1.5" cy="2" rx="2.5" ry="4" fill="#f6c453"/><circle cx="2" cy="-7" r="4" fill="#3f9b3a"/><ellipse cx="5.5" cy="-6" rx="3.5" ry="2.3" fill="#3f9b3a"/><path d="M0,-10 L-1,-14 L2,-10.5Z M2.5,-10.5 L3,-14.5 L4.5,-10.5Z" fill="#fff2cc"/><circle cx="3.5" cy="-8" r="1.4" fill="#fff"/><circle cx="4" cy="-8" r=".7" fill="#111"/><rect x="-3" y="6" width="2" height="3" fill="#1f5223"/><rect x="1" y="6" width="2" height="3" fill="#1f5223"/></g>`;
+const pz=(x,y,s=1,c='#3d7cc9')=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-3,6 L-2.5,-1 L2.5,-1 L3,6Z" fill="${c}"/><circle cy="-3.5" r="2.5" fill="#f0c79e"/><rect x="-3.5" y="-7" width="7" height="1.6" fill="#7b5a2c"/></g>`;
+const kn=(x,y,s=1,c='#a9b0b8')=>`<g transform="translate(${x} ${y}) scale(${s})"><rect x="-4" y="-2" width="8" height="9" rx="2" fill="${c}"/><rect x="-3" y="-9" width="6" height="7" rx="2" fill="#cfd5db"/><rect x="-2" y="-7" width="4" height="1.2" fill="#2b2f35"/><path d="M0,-9 Q-5,-13 -6,-8 L-1,-8Z" fill="#e53935"/><line x1="6" y1="7" x2="6" y2="-12" stroke="#7b5a2c" stroke-width="1.2"/></g>`;
+const ac2=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-4,7 L-3,-2 L3,-2 L4,7Z" fill="#2f5d2a"/><circle cy="-4.5" r="2.5" fill="#f0c79e"/><path d="M-3,-4 L0,-9 L3,-4Z" fill="#2f5d2a"/><path d="M4,-4 A6,6 0 0 1 4,6" stroke="#7b4a1c" stroke-width="1.4" fill="none"/></g>`;
+const hs=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><rect x="-7" y="-4" width="14" height="9" fill="#ead6a8"/><path d="M-9,-3 L0,-11 L9,-3Z" fill="#c99a3d"/><rect x="-1.5" y="0" width="3" height="5" fill="#6b4423"/></g>`;
+const XX=(x,y,r=6)=>`<path d="M${x-r},${y-r}L${x+r},${y+r}M${x+r},${y-r}L${x-r},${y+r}" stroke="#c62828" stroke-width="3" stroke-linecap="round"/>`;
+const AH='<defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10Z" fill="#7a2a0a"/></marker></defs>';
+const curve=(x1,y1,x2,y2,dash,h=16)=>`<path d="M${x1},${y1} Q${(x1+x2)/2},${Math.min(y1,y2)-h} ${x2},${y2}" stroke="#7a2a0a" stroke-width="2" fill="none" ${dash?'stroke-dasharray="4 3"':''} marker-end="url(#ah)"/>`;
+const line=(x1,y1,x2,y2,dash)=>`<path d="M${x1},${y1}L${x2},${y2}" stroke="#7a2a0a" stroke-width="2" ${dash?'stroke-dasharray="4 3"':''} marker-end="url(#ah)"/>`;
+const art=inner=>`<svg class="art" viewBox="0 0 120 46" aria-hidden="true">${AH}${inner}</svg>`;
+const ART={
+ lume:()=>art(fl(38,26,1.7)+fl(60,24,2)+fl(82,26,1.7)),
+ faisca:()=>art([4,26,48,70,92].map(x=>tl(x,22)).join('')+dg(13,32,.95)+curve(18,20,100,24,1,22)+fl(101,32,1.1)),
+ bafa:()=>art(tl(30,20)+tl(56,20)+tl(82,20)+dg(39,30,.95)+line(46,29,60,29)+fl(65,30,1.1)+XX(91,29,4)),
+ voo:()=>art(tl(6,22)+tl(96,22)+dg(15,32,.95)+curve(20,20,100,22,1,24)+dg(105,32,.95)),
+ fame:()=>art(pz(28,26,1.6)+line(40,26,62,26)+dg(76,28,1.5)+`<text x="104" y="31" font-size="13" font-weight="800" fill="#a8320f" font-family="Rubik">0</text>`),
+ neboa:()=>art(kn(40,26,1.5)+`<g fill="#b8c2cc" opacity=".9"><circle cx="30" cy="12" r="7"/><circle cx="42" cy="9" r="9"/><circle cx="54" cy="13" r="7"/></g>`+line(66,26,96,26)+XX(81,26,6)),
+ sono:()=>art(ac2(36,26,1.6)+`<text x="48" y="14" font-size="11" font-weight="800" fill="#2f5d2a" font-family="Rubik">z z</text>`+line(58,24,104,24,1)+XX(81,24,6)),
+ folga:()=>art(hs(34,28,1.6)+pz(66,26,1.5)+XX(66,26,8)+`<rect x="84" y="22" width="22" height="10" rx="2" fill="#7d8590"/><rect x="93" y="30" width="3" height="10" fill="#6b4423"/>`+XX(95,30,7)),
+ martelo:()=>art(kn(60,26,1.7,'#8c6a3a')+`<rect x="70" y="2" width="12" height="7" fill="#7d8590"/>`)};
+const ico=inner=>`<svg class="ico" viewBox="0 0 40 30" aria-hidden="true">${inner}</svg>`;
+const ICO={burnTile:ico(tl(11,6,'#5f9a3e')+fl(20,17,1)),burnCottage:ico(hs(20,18,1.3)+fl(29,12,.8)),burnPeasant:ico(pz(18,16,1.5)+fl(27,12,.8)),
+ chomp:ico(dg(22,18,1.2)+pz(9,16,1)),burrow:ico('<path d="M6,24 Q20,2 34,24Z" fill="#8a6a44"/><path d="M13,24 Q20,10 27,24Z" fill="#1a120c"/>'),hide:ico('<path d="M4,26 L18,6 L36,26Z" fill="#8d8f94"/><path d="M18,6 L14,12 L18,11 L22,13Z" fill="#fff"/>'),
+ item:ico('<path d="M12,10 Q20,2 28,10 L30,26 L10,26Z" fill="#c99a3d"/><rect x="14" y="10" width="12" height="3" fill="#7b5a2c"/>'),end:ico('<path d="M8,15 L28,15" stroke="currentColor" stroke-width="3"/><path d="M24,9 L32,15 L24,21Z" fill="currentColor"/>')};
+
+const KEEPERS=[
+{id:"trasno",n:"Trasno Brincón",d:{gl:"O dragón pode saír por un bordo e entrar polo contrario.",es:"El dragón puede salir por un borde y entrar por el contrario.",ca:"El drac pot sortir per una vora i entrar per la contrària.",eu:"Herensugea ertz batetik atera eta kontrakotik sar daiteke."}},
+{id:"meiga",n:"Meiga Torta",d:{gl:"O dragón tamén pode moverse en diagonal.",es:"El dragón también puede moverse en diagonal.",ca:"El drac també es pot moure en diagonal.",eu:"Herensugea diagonalean ere mugi daiteke."}},
+{id:"frade",n:"Frade Durmiñón",d:{gl:"Agocharse no monte non gasta PA.",es:"Esconderse en el monte no gasta PA.",ca:"Amagar-se a la muntanya no gasta PA.",eu:"Mendian ezkutatzeak ez du EPrik kostatzen."}},
+{id:"larpeira",n:"Larpeira Fina",d:{gl:"Cada aldeán comido dá +1 PA.",es:"Cada aldeano comido da +1 PA.",ca:"Cada pagès menjat dona +1 PA.",eu:"Jandako nekazari bakoitzak +1 EP ematen du."}},
+{id:"pastora",n:"Pastora Xorda",d:{gl:"Na túa quenda o arqueiro non fai dano.",es:"En tu turno el arquero no hace daño.",ca:"En el teu torn l'arquer no fa mal.",eu:"Zure txandan arkulariak ez du kalterik egiten."}},
+{id:"ferreira",n:"Ferreira Mandona",d:{gl:"As casas arden con só os cadros dos lados queimados (sen diagonais).",es:"Las casas arden con solo las casillas de los lados quemadas (sin diagonales).",ca:"Les cases cremen amb només les caselles dels costats cremades (sense diagonals).",eu:"Etxeek alboetako laukiak erreta daudenean erretzen dute (diagonalik gabe)."}}];
+const ITEMS=[
+{id:"fol",n:{gl:"Fol",es:"Fuelle",ca:"Manxa",eu:"Hauspoa"},d:{gl:"Queima gratis un cadro veciño.",es:"Quema gratis una casilla vecina.",ca:"Crema gratis una casella veïna.",eu:"Erre doan ondoko lauki bat."},rc:"burnP"},
+{id:"zocas",n:{gl:"Zocas",es:"Zuecos",ca:"Esclops",eu:"Eskalapoinak"},d:{gl:"O seguinte movemento non gasta PA.",es:"El siguiente movimiento no gasta PA.",ca:"El següent moviment no gasta PA.",eu:"Hurrengo mugimenduak ez du EPrik kostatzen."},rc:"chomp"},
+{id:"testo",n:{gl:"Testo",es:"Tapadera",ca:"Tapadora",eu:"Estalkia"},d:{gl:"Bloquea o seguinte dano desta quenda.",es:"Bloquea el siguiente daño de este turno.",ca:"Bloqueja el següent dany d'aquest torn.",eu:"Txanda honetako hurrengo kaltea blokeatzen du."},rc:"hide"},
+{id:"chourizo",n:{gl:"Chourizo",es:"Chorizo",ca:"Xoriço",eu:"Txorizoa"},d:{gl:"+2 PA.",es:"+2 PA.",ca:"+2 PA.",eu:"+2 EP."},rc:"chomp"},
+{id:"mapa",n:{gl:"Mapa vello",es:"Mapa viejo",ca:"Mapa vell",eu:"Mapa zaharra"},d:{gl:"Vai gratis a calquera monte ou túnel.",es:"Ve gratis a cualquier monte o túnel.",ca:"Vés gratis a qualsevol muntanya o túnel.",eu:"Joan doan edozein mendi edo tuneletara."},rc:"burrow"},
+{id:"paraugas",n:{gl:"Paraugas",es:"Paraguas",ca:"Paraigua",eu:"Aterkia"},d:{gl:"O arqueiro non dispara nesta quenda.",es:"El arquero no dispara este turno.",ca:"L'arquer no dispara aquest torn.",eu:"Arkulariak ez du tirorik egiten txanda honetan."},rc:"burn3"}];
+const RC={burnP:{gl:"Recarga: queimar un aldeán.",es:"Recarga: quemar un aldeano.",ca:"Recàrrega: cremar un pagès.",eu:"Karga: nekazari bat erre."},chomp:{gl:"Recarga: comer un aldeán.",es:"Recarga: comer un aldeano.",ca:"Recàrrega: menjar un pagès.",eu:"Karga: nekazari bat jan."},hide:{gl:"Recarga: agocharse.",es:"Recarga: esconderse.",ca:"Recàrrega: amagar-se.",eu:"Karga: ezkutatu."},burrow:{gl:"Recarga: usar un túnel.",es:"Recarga: usar un túnel.",ca:"Recàrrega: fer servir un túnel.",eu:"Karga: tunela erabili."},burn3:{gl:"Recarga: queimar 3 cadros nunha quenda.",es:"Recarga: quemar 3 casillas en un turno.",ca:"Recàrrega: cremar 3 caselles en un torn.",eu:"Karga: 3 lauki erre txanda batean."}};
+
+const FLAGS={
+gl:'<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><polygon points="0,0 5,0 30,17 30,20 25,20 0,3" fill="#0a8fd6"/></svg>',
+es:'<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#c60b1e"/><rect y="5" width="30" height="10" fill="#ffc400"/></svg>',
+ca:'<svg viewBox="0 0 30 18"><rect width="30" height="18" fill="#fcdd09"/><g fill="#da121a"><rect y="2" width="30" height="2"/><rect y="6" width="30" height="2"/><rect y="10" width="30" height="2"/><rect y="14" width="30" height="2"/></g></svg>',
+eu:'<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#d52b1e"/><path d="M0,0L30,20M30,0L0,20" stroke="#009b48" stroke-width="3"/><path d="M15,0V20M0,10H30" stroke="#fff" stroke-width="3"/></svg>'};
+
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let lang=store.get('chamuscon-lang','gl');if(!T[lang])lang='gl';
+let L=T[lang];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm=(s,v={})=>s.replace(/\{(\w)\}/g,(_,k)=>v[k]??'');
+const cn=k=>CARDS[k].n[lang];
+
+/* ================= SON ================= */
+let soundOn=store.get('chamuscon-sound','1')==='1',ac=null;
+function snd(f,d,type='square',f2=f,vol=.07){if(!soundOn)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f2),t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const sBtn=()=>{for(const[id,on,k]of[['bSound',soundOn,'sfx'],['bMusic',musicOn,'music']]){const b=$(id);b.classList.toggle('off',!on);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',(T[lang]||T.gl)[k]||k)}};
+/* ---- música de fondo (Web Audio, xerada) ---- */
+let musicOn=store.get('chamuscon-music','1')==='1',musGain=null,nzBuf=null;const mus={timer:null,next:0,step:0};
+const MEL=[62,0,65,67,69,0,67,65, 67,69,71,72,69,0,0,0, 74,0,72,69,67,0,65,67, 69,67,65,64,62,0,0,0, 69,0,69,72,74,0,72,69, 67,0,65,67,69,0,0,0, 65,67,69,65,64,0,62,64, 65,64,62,61,62,0,0,0];
+const BAS=[38,38,43,43,41,41,45,45, 45,45,43,43,41,41,45,38];
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+function mnote(t,f,d,type,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0006,t+d);o.connect(g).connect(musGain);o.start(t);o.stop(t+d+.05)}
+function mnoise(t,d,vol,hp){if(!nzBuf){const n=ac.sampleRate*.3;nzBuf=ac.createBuffer(1,n,ac.sampleRate);const c=nzBuf.getChannelData(0);for(let i=0;i<n;i++)c[i]=Math.random()*2-1}
+  const s=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=hp;s.buffer=nzBuf;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0006,t+d);s.connect(f).connect(g).connect(musGain);s.start(t);s.stop(t+d+.02)}
+function musicTick(){
+  const rage=G&&G.defeated&&!G.over,spb=60/(rage?170:118)/2;
+  while(mus.next<ac.currentTime+.2){const i=mus.step%64,t=mus.next,m=MEL[i];
+    if(m)mnote(t,mtof(m),spb*1.7,'square',rage?.03:.022);
+    if(m&&Math.floor(mus.step/64)%2)mnote(t,mtof(m-5),spb*1.5,'triangle',.02);
+    if(i%4===0)mnote(t,mtof(BAS[Math.floor(i/4)]),spb*3.6,'triangle',.11);
+    if(i%8===0){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(40,t+.14);g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(musGain);o.start(t);o.stop(t+.2)}
+    if(i%4===2)mnoise(t,.08,.05,5000);if(rage&&i%2===1)mnoise(t,.04,.03,7000);
+    mus.next+=spb;mus.step++}}
+function musicStart(){if(!musicOn||mus.timer)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+  if(!musGain){musGain=ac.createGain();musGain.gain.value=.7;musGain.connect(ac.destination)}mus.next=ac.currentTime+.1;mus.timer=setInterval(musicTick,50)}catch(e){}}
+function musicStop(){clearInterval(mus.timer);mus.timer=null}
+document.addEventListener('pointerdown',()=>{if(musicOn)musicStart()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)musicStop();});
+$('bMusic').onclick=()=>{musicOn=!musicOn;store.set('chamuscon-music',musicOn?'1':'0');if(musicOn)musicStart();else musicStop();sBtn()};
+$('bSound').onclick=()=>{soundOn=!soundOn;store.set('chamuscon-sound',soundOn?'1':'0');sBtn()};
+
+/* ================= MAPA E MAZOS ================= */
+const MAP=[['forest','flowers','cottage','plain','mountain'],['tunnel','plain','plain','forest','plain'],['plain','cottage','plain','lake','plain'],['mountain','plain','flowers','plain','tunnel'],['plain','forest','plain','cottage','flowers']];
+const DIRS={N:[-1,0],S:[1,0],E:[0,1],W:[0,-1]},ARROW={N:'↑',S:'↓',E:'→',W:'←'};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const wrap=v=>(v+5)%5,inB=(r,c)=>r>=0&&r<5&&c>=0&&c<5;
+function makeMov(){const D='NESW',a=[];for(let i=0;i<52;i++){const len=1+(i*5)%3,s=i*7+3,path=[];for(let k=0;k<len;k++)path.push(D[(s>>(k*2))&3]);a.push({n:[1,2,2,3,3,4,2,3,1,4,3,2,0][i%13],pd:D[(i*3+1)%4],rep:i%5===2,path})}return shuffle(a)}
+function makeActs(){const a=[];const add=(k,n)=>{for(let i=0;i<n;i++)a.push({k})};add('lume',6);add('faisca',4);add('bafa',4);add('voo',3);add('fame',3);add('neboa',3);add('sono',3);add('folga',3);return shuffle(a)}
+
+/* ================= ESTADO ================= */
+let lastPk='',online=null,lobby=null,starting=false,sb=null,chan=null,pollT=null,pushing=false,lastSent='',myName=store.get('cham-name',''),codeIn='',lastCode=store.get('cham-last','');
+let kpOpen=window.innerWidth>=900,G=null,mode=null,busy=false,pid=1,nPlayers=1,screen='setup',bannerRes=null,hint='';
+const fx={anims:[],parts:[],lines:[],big:'',bigT:0,shake:0,red:0,size:60};
+const cp=()=>G.players[G.cur];
+const tileAt=(r,c)=>G.tiles[r*5+c];
+const cottageAt=(r,c)=>G.cottages.find(o=>o.r===r&&o.c===c);
+const peasAt=(r,c)=>G.peasants.filter(p=>p.r===r&&p.c===c);
+const knightsAt=(r,c)=>[...G.knights,...(G.hammer.on?[G.hammer]:[])].filter(k=>k.r===r&&k.c===c);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function log(k,v){G.log.unshift(fm(L.L[k]||k,v));G.log.length=Math.min(G.log.length,30);ui()}
+function emit(ev){const P=cp();if(!P.ready&&P.item.rc===ev){P.ready=true;log('recharge',{c:P.item.n[lang]})}}
+
+function newGame(){G=buildGame(nPlayers,null);screen='play';$('ov').hidden=true;startTurn(true)}
+function buildGame(np,names){
+  const seats=np===1&&!names?2:np,ks=shuffle(KEEPERS.slice()),is=shuffle(ITEMS.slice());
+  G={tiles:MAP.flat().map(t=>({t,b:false})),cottages:[],peasants:[],knights:[{r:0,c:0,id:'k0'},{r:4,c:4,id:'k1'}],hammer:{r:2,c:2,on:false},archer:{r:4,c:2,dir:'E'},dr:{r:2,c:2,hide:false,face:1},
+    belly:4,voidN:0,pid:1,hits:0,act:makeActs(),hammerAside:7,mov:makeMov(),movDisc:[],players:[],cur:0,phase:'choose',ap:0,f:{},burned:0,itemUsed:false,over:false,defeated:false,lastMov:null,log:[],solo:np===1&&!names};
+  MAP.forEach((row,r)=>row.forEach((t,c)=>{if(t==='cottage')G.cottages.push({r,c,b:false})}));
+  [[1,3],[3,1],[4,0]].forEach(([r,c])=>G.peasants.push({r,c,id:G.pid++,fl:0}));
+  for(let i=0;i<seats;i++)G.players.push({n:i+1,name:names?names[i]:null,seat:i,keeper:ks[i%ks.length],item:is[i%is.length],ready:true,hand:[G.act.pop()]});
+  return G;
+}
+const pname=P=>P.name||`${L.player} ${P.n}`;
+const myTurn=()=>!online||(G&&!G.over&&G.players[G.cur].seat===online.seat);
+function drawMov(){if(!G.mov.length){G.mov=shuffle(G.movDisc);G.movDisc=[]}const c=G.mov.pop();G.movDisc.push(c);G.lastMov=c;return c}
+
+async function startTurn(first){
+  starting=true;busy=true;mode=null;hint='';
+  Object.assign(G,{phase:'choose',ap:0,f:{},burned:0,itemUsed:false});G.dr.hide=false;
+  if(!first&&!G.solo&&!online)await banner(cp());
+  log('draw',{p:pname(cp())});
+  while(G.act.length){const c=G.act.pop();if(c.k==='martelo'){await hammerCard();if(G.over)return;continue}cp().hand.push(c);break}
+  if(!G.act.length&&G.players.every(p=>!p.hand.length)){log(L.noCards);await defeat();return}
+  if(!cp().hand.length)G.phase='act';
+  busy=false;starting=false;ui();
+}
+function banner(P){return new Promise(res=>{bannerRes=res;screen='banner';showOv(P);})}
+
+/* ---- Martelón ---- */
+async function hammerCard(){
+  const H=G.hammer;
+  fx.big=cn('martelo');fx.size=44;fx.bigT=1.6;
+  if(!H.on){H.on=true;H.r=2;H.c=2;fx.anims.push({k:'dust',x:250,y:285,t:0,d:.8,h:70});log('hamIn');snd(140,.4,'sawtooth',90,.1);await wait(500);if(clash(H))await hammerMove()}
+  else{log('hamMove');await hammerMove()}
+}
+const clash=k=>[...G.knights,G.archer].some(o=>o!==k&&o.r===k.r&&o.c===k.c);
+async function hammerMove(){let g=0;do{const card=drawMov();ui();await walkKnight(G.hammer,card.path);if(G.over)return}while(clash(G.hammer)&&g++<4)}
+
+/* ---- Dano e derrota ---- */
+async function damage(src){
+  if(G.over||G.defeated)return;
+  if(G.dr.hide)return;
+  if(src==='a'&&cp().keeper.id==='pastora')return;
+  if(G.f.shield){G.f.shield=0;log('blocked');return}
+  fx.anims.push({k:'expl',x:G.dr.c*100+50,y:G.dr.r*100+70,t:0,d:.6,h:60});fx.red=1;fx.shake=.4;G.hits=(G.hits||0)+1;snd(220,.4,'sawtooth',70,.12);
+  if(G.hammerAside){for(let i=0;i<G.hammerAside;i++)G.act.push({k:'martelo'});shuffle(G.act);G.hammerAside=0;log('hamDeck')}
+  if(G.belly<=0){await defeat();return}
+  G.belly--;G.voidN++;log(src==='a'?'dmgA':'dmgK');if(G.belly===0)log('zero');
+  await wait(350);
+}
+async function defeat(){
+  if(G.defeated)return;G.defeated=true;busy=true;mode=null;G.dr.hide=false;log('rage');
+  fx.big=L.rage;fx.size=60;fx.bigT=2.5;snd(120,1,'sawtooth',600,.12);await wait(1200);
+  rageBurn(G.dr.r,G.dr.c);
+  for(let i=0;i<5;i++){const card=drawMov();ui();for(const d of card.path){stepObj(G.dr,d);if(DIRS[d][1])G.dr.face=DIRS[d][1];rageBurn(G.dr.r,G.dr.c);await wait(300)}}
+  await wait(700);G.over=true;busy=false;
+  end(allBurned()&&!G.peasants.length?'flip':'lose');
+}
+function rageBurn(r,c){const t=tileAt(r,c);t.b=true;const co=cottageAt(r,c);if(co)co.b=true;
+  for(const p of peasAt(r,c)){G.peasants.splice(G.peasants.indexOf(p),1);G.voidN++}
+  G.knights=G.knights.filter(k=>!(k.r===r&&k.c===c));if(G.hammer.on&&G.hammer.r===r&&G.hammer.c===c)G.hammer.on=false;
+  burst(r,c,18);snd(160+Math.random()*80,.15,'sawtooth',60,.06)}
+const allBurned=()=>G.tiles.every(t=>t.b)&&G.cottages.every(c=>c.b);
+function checkWin(){if(G.over||G.defeated)return false;if(allBurned()&&!G.peasants.length){G.over=true;busy=false;[523,659,784,1046].forEach((f,i)=>setTimeout(()=>snd(f,.2),i*140));end('win');return true}return false}
+function end(kind){G.result=kind;screen=kind;showOv();ui()}
+
+/* ---- Movemento ---- */
+function stepObj(o,d){o.r=wrap(o.r+DIRS[d][0]);o.c=wrap(o.c+DIRS[d][1])}
+function moveTargets(){const D=G.dr,k=cp().keeper.id,res=[];
+  const ds=[[-1,0],[1,0],[0,1],[0,-1]];if(k==='meiga')ds.push([-1,-1],[-1,1],[1,-1],[1,1]);
+  for(const[dr,dc]of ds){let r=D.r+dr,c=D.c+dc;if(!inB(r,c)){if(k!=='trasno')continue;r=wrap(r);c=wrap(c)}res.push(r*5+c)}return res}
+async function moveDragon(r,c,how){
+  const D=G.dr;if(c!==D.c)D.face=Math.sign(c-D.c)*(Math.abs(c-D.c)>2?-1:1);D.r=r;D.c=c;log(how==='burrow'?'burrow':'move');snd(330,.06,'triangle',260,.05);
+  const ks=knightsAt(r,c);for(const _ of ks){await damage('k');if(G.over||G.defeated)return}
+}
+
+/* ---- Queimar ---- */
+function canBurnTile(r,c,long){const t=tileAt(r,c);if(t.b)return false;if(t.t!=='lake'||long)return true;
+  return[[-1,0],[1,0],[0,1],[0,-1]].every(([a,b])=>!inB(r+a,c+b)||tileAt(r+a,c+b).b)}
+function canBurnCottage(co){if(co.b||!tileAt(co.r,co.c).b)return false;const four=cp().keeper.id==='ferreira';
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(four&&a&&b)continue;const r=co.r+a,c=co.c+b;if(inB(r,c)&&!tileAt(r,c).b)return false}return true}
+function burnTile(r,c){tileAt(r,c).b=true;G.burned++;if(G.burned===3)emit('burn3');burst(r,c,14);snd(180,.25,'sawtooth',420,.06);log('burnT');return checkWin()}
+function burnCottage(co){co.b=true;burst(co.r,co.c,30);snd(120,.5,'sawtooth',500,.09);log('burnC');return checkWin()}
+
+async function flameRun(first){
+  const q=[first];first.fl=1;
+  while(q.length){
+    const p=q.shift();if(!G.peasants.includes(p))continue;p.fl=1;log('flame');snd(700,.2,'square',300,.05);
+    let saved=false,again=true,guard=0;
+    while(again&&guard++<4){again=false;const card=drawMov();ui();
+      ignite(p,q);await wait(380);
+      for(const d of card.path){stepObj(p,d);await wait(380);if(tileAt(p.r,p.c).t==='lake'){saved=true;break}ignite(p,q)}
+      if(saved)break;const co=cottageAt(p.r,p.c);if(co&&co.b)again=true}
+    p.fl=0;
+    if(saved)log('lake');else{fx.anims.push({k:'smoke',x:p.c*100+50,y:p.r*100+80,t:0,d:1.2,h:50});G.peasants.splice(G.peasants.indexOf(p),1);G.voidN++;log('void')}
+    ui();if(checkWin())return;await wait(250);
+  }
+}
+function ignite(p,q){const t=tileAt(p.r,p.c);if(t.t!=='lake'&&!t.b){t.b=true;burst(p.r,p.c,10)}
+  const co=cottageAt(p.r,p.c);if(co&&!co.b&&canBurnCottage(co)){co.b=true;burst(co.r,co.c,24);log('burnC')}
+  for(const o of peasAt(p.r,p.c))if(o!==p&&!o.fl&&!q.includes(o)){o.fl=2;q.push(o)}}
+
+/* ---- Fase 2 ---- */
+async function phase2(){
+  busy=true;G.phase='board';mode=null;hint='';ui();
+  const card=drawMov();ui();await wait(600);
+  if(!G.f.folga){let need=card.n-G.peasants.length,s=0;
+    for(const co of G.cottages){if(need<=0||G.belly<=0)break;if(!co.b&&!peasAt(co.r,co.c).length){G.peasants.push({r:co.r,c:co.c,id:G.pid++,fl:0});G.belly--;need--;s++}}
+    if(s){log('spawn',{n:s});snd(500,.1);await wait(600)}}
+  if(G.peasants.length){for(const p of G.peasants){stepObj(p,card.pd);if(card.rep&&!G.f.folga)tileAt(p.r,p.c).b=false}
+    log('pmove',{d:L.dirs[card.pd]});if(card.rep&&!G.f.folga)log('prep');await wait(600)}
+  for(const p of [...G.peasants]){if(G.peasants.includes(p)&&cottageAt(p.r,p.c)?.b){await flameRun(p);if(G.over)return}}
+  if(checkWin())return;
+  if(!G.f.noKnights){log('kmove');for(const k of G.knights){await walkKnight(k,card.path);if(G.over||G.defeated)return}
+    if(G.hammer.on){log('hamMove');await hammerMove();if(G.over||G.defeated)return}}
+  const A=G.archer;for(const d of card.path){stepObj(A,d);A.dir=d;await wait(260)}
+  if(!G.f.noArrow){log('shoot');snd(900,.1,'triangle',400,.06);const vert=A.dir==='N'||A.dir==='S';fx.lines.push({vert,r:A.r,c:A.c,t:.7});G.shot={vert,r:A.r,c:A.c,n:((G.shot&&G.shot.n)||0)+1};await wait(300);
+    const D=G.dr;if(!(D.r===A.r&&D.c===A.c)&&(vert?D.c===A.c:D.r===A.r)){await damage('a');if(G.over||G.defeated)return}}
+  if(checkWin())return;
+  G.phase='end';busy=false;ui();
+}
+async function walkKnight(k,path){
+  const D=G.dr;const rep=()=>{const co=cottageAt(k.r,k.c);if(co&&co.b){co.b=false;fx.anims.push({k:'dust',x:co.c*100+40,y:co.r*100+80,t:0,d:.7,h:50});log('krep');snd(260,.15,'square',520,.05)}};
+  rep();
+  for(const d of path){stepObj(k,d);rep();await wait(260);if(k.r===D.r&&k.c===D.c){await damage('k');if(G.over||G.defeated)return}}
+}
+
+/* ---- Accións do xogador ---- */
+async function nextTurn(){if(!myTurn())return;G.cur=(G.cur+1)%G.players.length;if(online){G.phase='start';await forcePush();ui();if(myTurn())startTurn(false);return}startTurn(false)}
+function playCard(i,discard){
+  if(!myTurn())return;
+  if(busy||G.phase!=='choose')return;const P=cp(),c=P.hand.splice(i,1)[0];
+  if(discard){G.ap=2;log('disc')}
+  else{const C=CARDS[c.k];G.ap=C.ap;log('play',{c:cn(c.k),n:C.ap});
+    ({faisca:()=>G.f.long=1,bafa:()=>G.f.adj=1,voo:()=>G.f.fly=1,fame:()=>G.f.freeChomp=1,neboa:()=>G.f.noKnights=1,sono:()=>G.f.noArrow=1,folga:()=>G.f.folga=1}[c.k]||(()=>{}))()}
+  G.phase='act';snd(600,.08);ui();
+}
+async function doAct(a){
+  if(!myTurn())return;
+  if(busy||G.phase!=='act')return;const D=G.dr,P=cp();
+  const pay=n=>{if(G.ap<n)return false;G.ap-=n;return true};
+  busy=true;
+  try{
+  if(a==='burnTile'&&canBurnTile(D.r,D.c)&&pay(1))burnTile(D.r,D.c);
+  else if(a==='burnCottage'){const co=cottageAt(D.r,D.c);if(co&&canBurnCottage(co)&&pay(1))burnCottage(co)}
+  else if(a==='burnPeasant'){const p=peasAt(D.r,D.c).find(p=>!p.fl);if(p&&pay(1)){emit('burnP');await flameRun(p)}}
+  else if(a==='chomp'){const p=peasAt(D.r,D.c).find(p=>!p.fl);if(p&&pay(G.f.freeChomp?0:1)){G.peasants.splice(G.peasants.indexOf(p),1);G.belly++;if(P.keeper.id==='larpeira')G.ap++;log('chomp');snd(240,.12,'square',120,.1);emit('chomp');checkWin()}}
+  else if(a==='burrow'&&tileAt(D.r,D.c).t==='tunnel'&&pay(1)){const o=G.tiles.findIndex((t,i)=>t.t==='tunnel'&&i!==D.r*5+D.c);await moveDragon(Math.floor(o/5),o%5,'burrow');emit('burrow')}
+  else if(a==='hide'&&tileAt(D.r,D.c).t==='mountain'&&pay(P.keeper.id==='frade'?0:1)){D.hide=true;log('hide');emit('hide');busy=false;await phase2();return}
+  else if(a==='end'){busy=false;await phase2();return}
+  }finally{if(!G.over&&!G.defeated)busy=false}
+  ui();
+}
+function useItem(){
+  if(!myTurn())return;
+  if(busy||G.phase!=='act')return;const P=cp();if(!P.ready||G.itemUsed)return;
+  const id=P.item.id,D=G.dr;
+  if(id==='fol'){const t=orth(D.r,D.c).filter(i=>!G.tiles[i].b);if(!t.length)return;mode={k:'fol',t}}
+  else if(id==='mapa'){const t=G.tiles.map((x,i)=>i).filter(i=>['mountain','tunnel'].includes(G.tiles[i].t)&&i!==D.r*5+D.c);mode={k:'mapa',t}}
+  else{({zocas:()=>G.f.freeMove=1,testo:()=>G.f.shield=1,chourizo:()=>G.ap+=2,paraugas:()=>G.f.noArrow=1}[id])();spend()}
+  ui();
+}
+function spend(){const P=cp();P.ready=false;G.itemUsed=true;log('item',{c:P.item.n[lang]});snd(800,.1)}
+const orth=(r,c)=>[[-1,0],[1,0],[0,1],[0,-1]].map(([a,b])=>[r+a,c+b]).filter(([a,b])=>inB(a,b)).map(([a,b])=>a*5+b);
+function special(k){if(!myTurn())return;if(busy||G.phase!=='act')return;const D=G.dr;
+  if(k==='long')mode={k,t:G.tiles.map((x,i)=>i).filter(i=>!G.tiles[i].b)};
+  if(k==='adj')mode={k,t:orth(D.r,D.c).filter(i=>!G.tiles[i].b)};
+  if(k==='fly')mode={k,t:G.tiles.map((x,i)=>i).filter(i=>i!==D.r*5+D.c)};
+  ui()}
+async function tapTile(i){
+  if(!myTurn())return;
+  if(busy||!G||G.phase!=='act')return;const r=Math.floor(i/5),c=i%5;
+  if(mode){if(!mode.t.includes(i))return;const k=mode.k;mode=null;busy=true;
+    if(k==='long'||k==='adj'||k==='fol'){if(k==='fol')spend();else G.f[k]=0;burnTile(r,c)}
+    else if(k==='fly'){G.f.fly=0;await moveDragon(r,c)}
+    else if(k==='mapa'){spend();await moveDragon(r,c)}
+    if(!G.over&&!G.defeated)busy=false;ui();return}
+  if(!moveTargets().includes(i))return;
+  const cost=G.f.freeMove?0:1;if(G.ap<cost)return;
+  busy=true;if(G.f.freeMove)G.f.freeMove=0;else G.ap--;
+  await moveDragon(r,c);if(!G.over&&!G.defeated)busy=false;ui();
+}
+
+/* ================= CANVAS ================= */
+/* ===== GRÁFICOS: cada imaxe é un arquivo en assets/ (ver README.md) ===== */
+const AP='assets/';
+const seq=(p,n)=>Array.from({length:n},(_,i)=>p+(i+1));
+const FR={
+ dragon:['quieto','andando-1','andando-2','lume','durmindo','golpe'].map(n=>'personaxes/dragon/'+n),
+ peas:['quieto','andando-1','andando-2','en-chamas','caido','asustado'].map(n=>'personaxes/aldean/'+n),
+ knight:['quieto','andando-1','andando-2','ataque'].map(n=>'personaxes/cabaleiro/'+n),
+ ham:['quieto','andando-1','andando-2','ataque'].map(n=>'personaxes/martelon/'+n),
+ arch:['horizontal-quietos','horizontal-tensando','horizontal-disparo','vertical-quietos','vertical-tensando','vertical-disparo','andando-1','andando-2'].map(n=>'personaxes/arqueiros/'+n),
+ house:['intacta','ardendo','queimada'].map(n=>'casas/'+n),
+ flame:seq('efectos/lume/',6),expl:seq('efectos/explosion/',6),smoke:seq('efectos/fume/',4),dust:seq('efectos/po/',4),
+ arrow:['efectos/frecha'],
+ tiles:['prado','prado-queimado','flores','flores-queimado','bosque','bosque-queimado','monte','monte-queimado','lagoa','lagoa-queimada','tunel','tunel-queimado'].map(n=>'casillas/'+n)};
+const IMG={};for(const k in FR)IMG[k]=FR[k].map(p=>{const im=new Image();im.onload=()=>{im.ok=1};im.src=AP+p+'.png';return im});
+document.documentElement.style.setProperty('--frame',`url(${AP}interface/marco-carta.png)`);
+const ARTF={lume:'lume',faisca:'faisca',bafa:'bafarada',voo:'voo',fame:'barriga-baleira',neboa:'neboa',sono:'arqueiro-durmido',folga:'folga'};
+const ICF=['pa','barriga','alen','monte','tunel','comer','seguinte'];
+const ic=i=>`<img class="ic2" src="${AP}iconas/${ICF[i]}.png" alt="">`;
+Object.assign(ICO,{chomp:ic(5),burrow:ic(4),hide:ic(3),end:ic(6),item:ICO.item});
+function spr(name,i,x,y,h,flip){const im=IMG[name]&&IMG[name][i];if(!im||!im.ok)return false;const w=h*im.naturalWidth/im.naturalHeight;cx.save();cx.translate(x,y);if(flip<0)cx.scale(-1,1);cx.drawImage(im,-w/2,-h,w,h);cx.restore();return true}
+const TILEIDX={plain:0,cottage:0,flowers:2,forest:4,mountain:6,lake:8,tunnel:10};
+let cotPrev=[],cotAt=[];
+const W=500,cv=$('cv'),cx=cv.getContext('2d');let dpr=1,time=0,last=0;
+if(!cx.roundRect)cx.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
+function resize(){dpr=Math.min(window.devicePixelRatio||1,2)*(cv.clientWidth/W);cv.width=Math.round(W*dpr);cv.height=Math.round(W*dpr)}
+const ro=new ResizeObserver(resize);ro.observe(cv);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function burst(r,c,n){if(G&&G.dr.r===r&&G.dr.c===c)fx.breath=.7;fx.anims.push(n>=20?{k:'expl',x:c*100+50,y:r*100+78,t:0,d:.7,h:80}:{k:'flame',x:c*100+50,y:r*100+80,t:0,d:1,h:46,loop:2});n=Math.ceil(n/2);for(let i=0;i<n;i++)fx.parts.push({x:c*100+50+rnd(-30,30),y:r*100+60+rnd(-20,20),vx:rnd(-20,20),vy:-rnd(30,80),life:rnd(.4,.9),max:.9,s:rnd(3,7)})}
+const SEED=Array.from({length:25},(_,i)=>Array.from({length:14},(_,k)=>((i*131+k*71)%97)/97));
+
+function drawTile(i){
+  {const t=G?G.tiles[i]:{t:MAP.flat()[i],b:false},ti=IMG.tiles[TILEIDX[t.t]+(t.b?1:0)];if(ti&&ti.ok){const x=(i%5)*100,y=Math.floor(i/5)*100;cx.fillStyle='#2e2418';cx.fillRect(x,y,100,100);cx.drawImage(ti,x+1,y+1,98,98);return}}
+  const t=G?G.tiles[i]:{t:MAP.flat()[i],b:false},x=(i%5)*100,y=Math.floor(i/5)*100,sd=SEED[i];
+  cx.fillStyle=t.b?'#4a3426':((i+Math.floor(i/5))%2?'#5f9a3e':'#68a544');cx.fillRect(x,y,100,100);
+  if(t.b){cx.fillStyle='#2e211a';for(let k=0;k<10;k++){cx.beginPath();cx.arc(x+sd[k]*96+2,y+sd[(k+3)%14]*96+2,3+sd[k]*5,0,7);cx.fill()}
+    for(let k=0;k<4;k++){cx.fillStyle=`rgba(255,${120+80*Math.sin(time*3+k+i)|0},30,${.5+.4*Math.sin(time*4+k*2+i)})`;cx.beginPath();cx.arc(x+10+sd[k+5]*80,y+10+sd[k+8]*80,2,0,7);cx.fill()}}
+  else{cx.strokeStyle='rgba(30,70,20,.5)';cx.lineWidth=1.3;for(let k=0;k<8;k++){const gx=x+6+sd[k]*88,gy=y+8+sd[(k+5)%14]*88;cx.beginPath();cx.moveTo(gx,gy);cx.lineTo(gx-2,gy-5);cx.moveTo(gx,gy);cx.lineTo(gx+2,gy-5);cx.stroke()}}
+  const cxm=x+50,cym=y+50;
+  if(t.t==='forest')for(const[a,b]of[[-24,-14],[20,-20],[-2,10]]){if(t.b){cx.fillStyle='#24170f';cx.fillRect(cxm+a-3,cym+b-6,6,16)}else{cx.fillStyle='#6b4423';cx.fillRect(cxm+a-3,cym+b,6,10);cx.fillStyle='#2f6b2a';cx.beginPath();cx.moveTo(cxm+a-14,cym+b+2);cx.lineTo(cxm+a,cym+b-24);cx.lineTo(cxm+a+14,cym+b+2);cx.fill();cx.fillStyle='#3d8436';cx.beginPath();cx.moveTo(cxm+a-10,cym+b-8);cx.lineTo(cxm+a,cym+b-28);cx.lineTo(cxm+a+10,cym+b-8);cx.fill()}}
+  if(t.t==='flowers'&&!t.b)for(let k=0;k<12;k++){cx.fillStyle=['#fff','#ffd84a','#ff9bc0','#c9a0ff'][k%4];cx.beginPath();cx.arc(x+12+sd[k]*76,y+12+sd[(k+7)%14]*76,3.2,0,7);cx.fill()}
+  if(t.t==='mountain'){cx.fillStyle=t.b?'#3a3a3a':'#8d8f94';cx.beginPath();cx.moveTo(x+8,y+88);cx.lineTo(x+46,y+18);cx.lineTo(x+92,y+88);cx.fill();cx.fillStyle=t.b?'#555':'#6e7075';cx.beginPath();cx.moveTo(x+46,y+18);cx.lineTo(x+92,y+88);cx.lineTo(x+56,y+88);cx.fill();
+    if(!t.b){cx.fillStyle='#fff';cx.beginPath();cx.moveTo(x+46,y+18);cx.lineTo(x+36,y+36);cx.lineTo(x+46,y+32);cx.lineTo(x+56,y+38);cx.fill()}}
+  if(t.t==='lake'){cx.fillStyle=t.b?'#3c5560':'#3f8fc4';cx.beginPath();cx.ellipse(cxm,cym+4,40,30,0,0,7);cx.fill();cx.strokeStyle=t.b?'#56707a':'#8fd0f5';cx.lineWidth=2;cx.beginPath();cx.arc(cxm-10,cym,10,3.6,5.6);cx.stroke();cx.beginPath();cx.arc(cxm+14,cym+12,7,3.6,5.6);cx.stroke()}
+  if(t.t==='tunnel'){cx.fillStyle=t.b?'#3a2a20':'#8a6a44';cx.beginPath();cx.ellipse(cxm,cym+14,36,22,0,Math.PI,0);cx.fill();cx.fillStyle='#1a120c';cx.beginPath();cx.ellipse(cxm,cym+16,18,14,0,Math.PI,0);cx.fill();cx.fillRect(cxm-18,cym+15,36,4)}
+  cx.fillStyle='rgba(255,255,255,.10)';cx.fillRect(x,y,100,3);cx.fillRect(x,y,3,100);cx.fillStyle='rgba(0,0,0,.16)';cx.fillRect(x,y+97,100,3);cx.fillRect(x+97,y,3,100);
+}
+function drawCottage(co){
+  if(IMG.house[0].ok){const i=G.cottages.indexOf(co);if(co.b&&!cotPrev[i])cotAt[i]=time;cotPrev[i]=co.b;const f=!co.b?0:(time-(cotAt[i]||-9)<2.2?1:2);spr('house',f,co.c*100+40,co.r*100+66,60);if(f===2&&Math.random()<.004)fx.anims.push({k:'smoke',x:co.c*100+44,y:co.r*100+40,t:0,d:1.8,h:34});return}
+  const x=co.c*100+50-20,y=co.r*100+50+6,s=1.15;cx.save();cx.translate(x,y);cx.scale(s,s);
+  cx.fillStyle='rgba(0,0,0,.22)';cx.beginPath();cx.ellipse(0,1,22,7,0,0,7);cx.fill();
+  if(co.b){cx.fillStyle='#2a1e18';cx.beginPath();cx.moveTo(-18,0);cx.lineTo(-12,-12);cx.lineTo(-3,-7);cx.lineTo(5,-16);cx.lineTo(12,-8);cx.lineTo(18,0);cx.fill();cx.fillStyle='#ff6a1a';cx.globalAlpha=.6+.3*Math.sin(time*7+co.c);cx.fillRect(-7,-4,4,3);cx.fillRect(6,-6,3,3);cx.globalAlpha=1}
+  else{cx.fillStyle='#ead6a8';cx.fillRect(-16,-20,32,20);cx.fillStyle='#6b4423';cx.fillRect(-4,-12,8,12);cx.fillStyle='#5a86b0';cx.fillRect(7,-15,6,6);cx.fillRect(-13,-15,6,6);
+    cx.fillStyle='#c99a3d';cx.beginPath();cx.moveTo(-21,-17);cx.lineTo(0,-36);cx.lineTo(21,-17);cx.closePath();cx.fill();cx.strokeStyle='rgba(90,60,20,.5)';cx.lineWidth=1;for(let i=-14;i<=14;i+=7){cx.beginPath();cx.moveTo(i*.2,-33);cx.lineTo(i,-18);cx.stroke()}cx.fillStyle='#e2b85a';cx.fillRect(-21,-19,42,3)}
+  cx.restore();
+  if(co.b&&Math.random()<.05)fx.parts.push({x:x+rnd(-6,6),y:y-10,vx:rnd(-3,3),vy:-rnd(10,20),life:1.4,max:1.4,s:5,smoke:1});
+}
+function shadow(rx){cx.fillStyle='rgba(0,0,0,.22)';cx.beginPath();cx.ellipse(0,0,rx,rx*.35,0,0,7);cx.fill()}
+function drawPeasant(p,x,y){cx.save();cx.translate(x,y);cx.scale(1.35,1.35);shadow(6);const s=Math.sin(time*6+p.id)*1.5;
+  if(p.fl===2)cx.rotate(1.3);
+  cx.strokeStyle='#4a3020';cx.lineWidth=2;cx.beginPath();cx.moveTo(-2,-5);cx.lineTo(-2+s,0);cx.moveTo(2,-5);cx.lineTo(2-s,0);cx.stroke();
+  cx.fillStyle=p.fl?'#5a3b2b':['#3d7cc9','#b5432f','#7a5bb0','#d08a1e','#2e8b6a'][p.id%5];cx.beginPath();cx.moveTo(-5,-4);cx.lineTo(-4,-13);cx.lineTo(4,-13);cx.lineTo(5,-4);cx.fill();
+  cx.fillStyle='#f0c79e';cx.beginPath();cx.arc(0,-16,3.6,0,7);cx.fill();cx.fillStyle='#7b5a2c';cx.fillRect(-5,-20,10,2.2);cx.fillRect(-3,-22,6,2.5);
+  cx.restore();if(p.fl&&Math.random()<.6)fx.parts.push({x:x+rnd(-4,4),y:y-26,vx:rnd(-8,8),vy:-rnd(20,40),life:.5,max:.5,s:rnd(3,5)})}
+function drawKnight(k,x,y,big){cx.save();cx.translate(x,y);const s=big?1.15:.95;cx.scale(s,s);shadow(9);
+  cx.fillStyle='#585e66';cx.fillRect(-4,-6,3,6);cx.fillRect(1,-6,3,6);cx.fillStyle=big?'#8c6a3a':'#a9b0b8';cx.beginPath();cx.roundRect(-7,-19,14,14,3);cx.fill();
+  cx.fillStyle=big?'#2b2f35':'#c62828';cx.fillRect(-7,-13,14,3);cx.fillStyle='#cfd5db';cx.beginPath();cx.roundRect(-5.5,-29,11,11,3);cx.fill();cx.fillStyle='#2b2f35';cx.fillRect(-3,-25,8,2);
+  cx.fillStyle=big?'#ffb300':'#e53935';cx.beginPath();cx.moveTo(0,-29);cx.quadraticCurveTo(-9,-36,-11,-27);cx.lineTo(-2,-28);cx.fill();
+  if(big){cx.strokeStyle='#6b4423';cx.lineWidth=3;cx.beginPath();cx.moveTo(10,-4);cx.lineTo(10,-30);cx.stroke();cx.fillStyle='#7d8590';cx.fillRect(3,-38,15,9)}
+  else{cx.strokeStyle='#7b5a2c';cx.lineWidth=2;cx.beginPath();cx.moveTo(9,-4);cx.lineTo(9,-38);cx.stroke();cx.fillStyle='#dfe3e6';cx.beginPath();cx.moveTo(9,-44);cx.lineTo(7,-37);cx.lineTo(11,-37);cx.fill();
+    cx.fillStyle='#1f5fa8';cx.beginPath();cx.moveTo(-9,-18);cx.lineTo(-3,-18);cx.lineTo(-3,-10);cx.lineTo(-6,-6);cx.lineTo(-9,-10);cx.fill()}
+  cx.restore()}
+function drawArcher(a,x,y){cx.save();cx.translate(x,y);cx.scale(1.1,1.1);shadow(7);const f=(a.dir==='W')?-1:1;cx.scale(f,1);
+  cx.fillStyle='#2f5d2a';cx.beginPath();cx.moveTo(-6,0);cx.lineTo(-5,-16);cx.lineTo(5,-16);cx.lineTo(6,0);cx.fill();cx.fillStyle='#f0c79e';cx.beginPath();cx.arc(0,-19,3.5,0,7);cx.fill();
+  cx.fillStyle='#2f5d2a';cx.beginPath();cx.moveTo(-5,-19);cx.lineTo(0,-27);cx.lineTo(5,-19);cx.fill();cx.strokeStyle='#7b4a1c';cx.lineWidth=2;cx.beginPath();cx.arc(4,-10,8,-1.3,1.3);cx.stroke();
+  cx.restore();
+  const ar=ARROW[a.dir];cx.font='bold 14px Rubik';cx.fillStyle='#fff';cx.textAlign='center';cx.fillText(ar,x,y+16)}
+function drawDragon(d,x,y,opt){opt=opt||{};cx.save();cx.translate(x,y);cx.scale(1.35,1.35);
+  cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(0,0,14,4,0,0,7);cx.fill();
+  if(d.hide)cx.globalAlpha=.85;
+  cx.scale(d.face||1,1);
+  const G1='#62c23e',G2='#2f8a2c',G3='#1f5f22',Y='#ffd84a';
+  const wp=opt.walk==null?Math.sin(time*6):opt.walk, fl=Math.sin(time*9)*4;
+  const sleep=d.hide, dizzy=opt.dizzy, fire=opt.fire;
+  if(sleep){ // sentado durmindo
+    cx.fillStyle=G1;cx.beginPath();cx.ellipse(0,-9,13,9,0,0,7);cx.fill();
+    cx.fillStyle=Y;cx.beginPath();cx.ellipse(3,-7,7,5,0,0,7);cx.fill();
+    cx.strokeStyle=G1;cx.lineWidth=3;cx.lineCap='round';cx.beginPath();cx.moveTo(-12,-6);cx.quadraticCurveTo(-24,-4,-20,-14);cx.stroke();
+    cx.fillStyle=G1;cx.beginPath();cx.ellipse(13,-13,8,6,0,0,7);cx.fill();cx.beginPath();cx.ellipse(21,-11,6,4,0,0,7);cx.fill();
+    cx.strokeStyle='#173d1a';cx.lineWidth=1.3;cx.beginPath();cx.arc(11,-15,2.4,0,Math.PI);cx.stroke();cx.beginPath();cx.arc(16,-16,2.4,0,Math.PI);cx.stroke();
+    cx.fillStyle='#ff9a3d';for(const[a,b]of[[10,-19],[13,-21],[16,-19]]){cx.beginPath();cx.moveTo(a-1.5,b+1);cx.lineTo(a,b-5);cx.lineTo(a+1.5,b+1);cx.fill()}
+    cx.fillStyle='#fff';cx.font='bold 9px Rubik,sans-serif';cx.fillText('z z',20,-24+Math.sin(time*2)*2);
+    cx.restore();return}
+  // rabo fino enroscado
+  cx.strokeStyle=G1;cx.lineWidth=3;cx.lineCap='round';cx.beginPath();cx.moveTo(-4,-17);cx.quadraticCurveTo(-18,-14,-20,-22);cx.quadraticCurveTo(-21,-29,-15,-28);cx.stroke();
+  cx.fillStyle=Y;cx.beginPath();cx.moveTo(-15,-31);cx.lineTo(-11,-27);cx.lineTo(-16,-25);cx.fill();
+  // ás pequenas
+  cx.fillStyle=G2;cx.beginPath();cx.moveTo(-3,-31);cx.lineTo(-13,-40+fl*.6);cx.lineTo(-10,-33+fl*.3);cx.lineTo(-15,-31+fl*.3);cx.lineTo(-4,-26);cx.fill();
+  // pernas longas e finas con xeonllos
+  const leg=(hx,ph)=>{const k=hx+ph*4,f=hx+ph*6;cx.strokeStyle=G2;cx.lineWidth=2.6;cx.beginPath();cx.moveTo(hx,-17);cx.lineTo(k+2,-9);cx.lineTo(f,-1.5);cx.stroke();
+    cx.fillStyle=G3;cx.beginPath();cx.ellipse(f+3,-1,4.5,1.8,0,0,7);cx.fill()};
+  leg(-2,wp);leg(2,-wp);
+  // corpo delgado
+  cx.fillStyle=G1;cx.beginPath();cx.ellipse(0,-25,6,10,0,0,7);cx.fill();
+  cx.fillStyle=Y;cx.beginPath();cx.ellipse(1.8,-24,3.4,7.5,0,0,7);cx.fill();
+  cx.strokeStyle='#e0b43a';cx.lineWidth=.8;for(const yy of[-28,-24,-20]){cx.beginPath();cx.moveTo(-.5,yy);cx.lineTo(4.5,yy);cx.stroke()}
+  cx.fillStyle=Y;for(const yy of[-31,-26,-21]){cx.beginPath();cx.moveTo(-5.5,yy-2);cx.lineTo(-8.5,yy);cx.lineTo(-5.5,yy+2);cx.fill()}
+  // bracinhos finos saudando
+  cx.strokeStyle=G2;cx.lineWidth=2;cx.beginPath();cx.moveTo(4,-29);cx.lineTo(9,-31+(dizzy?6:wp*1.5));cx.lineTo(11,-35+(dizzy?8:wp*1.5));cx.stroke();
+  // pescozo longo
+  cx.strokeStyle=G1;cx.lineWidth=4.5;cx.beginPath();cx.moveTo(2,-33);cx.quadraticCurveTo(5,-38,5,-42);cx.stroke();
+  // cabeza
+  cx.save();if(dizzy)cx.rotate(-.15);
+  cx.fillStyle=G1;cx.beginPath();cx.ellipse(6,-46,7.5,6,0,0,7);cx.fill();cx.beginPath();cx.ellipse(14,-44,6.5,4,0,0,7);cx.fill();
+  // dentes de coello
+  cx.fillStyle='#fff';cx.strokeStyle='#c9c2a8';cx.lineWidth=.5;cx.fillRect(12.4,-41.2,2.3,3);cx.strokeRect(12.4,-41.2,2.3,3);cx.fillRect(14.9,-41.2,2.3,3);cx.strokeRect(14.9,-41.2,2.3,3);
+  cx.fillStyle='#173d1a';cx.beginPath();cx.arc(19,-45,.8,0,7);cx.fill();
+  // tupé
+  cx.fillStyle='#ff9a3d';for(const[a,b,r]of[[2,-51,-.5],[5,-53,0],[8,-52,.4]]){cx.save();cx.translate(a,b);cx.rotate(r);cx.beginPath();cx.moveTo(-1.6,1);cx.lineTo(0,-6);cx.lineTo(1.6,1);cx.fill();cx.restore()}
+  // ollos saltóns, cada un mirando a un lado
+  for(const[ex,ey,px,py]of[[5,-50,1.2,-.5],[10.5,-50.5,-.8,.9]]){cx.fillStyle='#fff';cx.beginPath();cx.arc(ex,ey,3.4,0,7);cx.fill();cx.strokeStyle=G3;cx.lineWidth=.6;cx.stroke();
+    if(dizzy){cx.strokeStyle='#111';cx.lineWidth=.9;cx.beginPath();cx.moveTo(ex-1.6,ey-1.6);cx.lineTo(ex+1.6,ey+1.6);cx.moveTo(ex+1.6,ey-1.6);cx.lineTo(ex-1.6,ey+1.6);cx.stroke()}
+    else{cx.fillStyle='#111';cx.beginPath();cx.arc(ex+px,ey+py,1.5,0,7);cx.fill()}}
+  // lingua ou lume
+  if(fire){cx.fillStyle='#ff7a1a';cx.beginPath();cx.moveTo(20,-43);cx.quadraticCurveTo(40,-50,62,-42);cx.quadraticCurveTo(40,-34,20,-41);cx.fill();cx.fillStyle='#ffd23f';cx.beginPath();cx.moveTo(20,-42.5);cx.quadraticCurveTo(34,-46,50,-42);cx.quadraticCurveTo(34,-38,20,-41.5);cx.fill()}
+  else{cx.fillStyle='#ff6f8a';cx.beginPath();cx.ellipse(10.2,-39.5,1.6,2.4,.3,0,7);cx.fill()}
+  cx.restore();
+  if(dizzy){cx.fillStyle='#ffc61a';for(const[a,b]of[[0,-62],[9,-66],[17,-61]]){cx.beginPath();for(let k=0;k<10;k++){const r=k%2?1.3:3.2,an=k*Math.PI/5-Math.PI/2;cx.lineTo(a+r*Math.cos(an),b+r*Math.sin(an))}cx.fill()}}
+  cx.restore();
+}
+const SLOTS=[[28,30],[-28,32],[32,-18],[-32,-18],[0,40],[0,-36],[38,6],[-38,6]];
+const tw=new Map();
+function tween(o,x,y){const k=o===G.dr?'d':o===G.archer?'a':o===G.hammer?'h':o.id!=null?String(o.id):'?';let p=tw.get(k);if(!p||Math.hypot(p.x-x,p.y-y)>160){p={x,y,mv:0,f:1};tw.set(k,p)}const dx=x-p.x,dy=y-p.y;p.mv=Math.hypot(dx,dy);if(Math.abs(dx)>1)p.f=dx>0?1:-1;p.x+=dx*.2;p.y+=dy*.2;return p}
+function render(){
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  if(fx.shake>0){cx.translate(rnd(-4,4),rnd(-4,4))}
+  for(let i=0;i<25;i++)drawTile(i);
+  if(!G)return;
+  for(const co of G.cottages)drawCottage(co);
+  // highlights
+  let hl=[];if(!busy&&G.phase==='act'&&!G.over){if(mode)hl=mode.t;else if(G.ap>0||G.f.freeMove)hl=moveTargets()}
+  for(const i of hl){const x=(i%5)*100,y=Math.floor(i/5)*100;cx.fillStyle=mode?'rgba(255,210,63,.25)':'rgba(255,255,255,.16)';cx.fillRect(x+3,y+3,94,94);cx.setLineDash([8,6]);cx.strokeStyle=mode?'#ffd23f':'rgba(255,255,255,.8)';cx.lineWidth=2.5;cx.strokeRect(x+4,y+4,92,92);cx.setLineDash([])}
+  {const x=G.dr.c*100,y=G.dr.r*100,a=.45+.25*Math.sin(time*4);cx.strokeStyle=`rgba(255,210,63,${a})`;cx.lineWidth=4;cx.strokeRect(x+3,y+3,94,94)}
+  // pieces
+  const by={},items=[];const add=(o,t)=>{const k=o.r*5+o.c;(by[k]=by[k]||[]).push([o,t])};
+  add(G.archer,'a');G.knights.forEach(k=>add(k,'k'));if(G.hammer.on)add(G.hammer,'h');G.peasants.forEach(p=>add(p,'p'));
+  for(const k in by)by[k].forEach(([o,t],j)=>{const s=SLOTS[j%8];const p=tween(o,(k%5)*100+50+s[0],Math.floor(k/5)*100+50+s[1]);items.push([p.y,t,o,p.x,p.y,p])});
+  const dp=tween(G.dr,G.dr.c*100+50+(cottageAt(G.dr.r,G.dr.c)?10:0),G.dr.r*100+50+34);items.push([dp.y,'d',G.dr,dp.x,dp.y,dp]);
+  items.sort((a,b)=>a[0]-b[0]);
+  const walkF=p=>p&&p.mv>1.2?1+(Math.floor(time*7)%2):0;
+  for(const[,t,o,x,y,p]of items){
+    if(t==='p'&&spr('peas',o.fl===1?3:o.fl===2?4:(G.dr.r===o.r&&G.dr.c===o.c?5:walkF(p)),x,y+8,50,p&&p.f))continue;
+    if(t==='k'&&spr('knight',G.dr.r===o.r&&G.dr.c===o.c?3:walkF(p),x,y+8,64,p&&p.f))continue;
+    if(t==='h'&&spr('ham',G.dr.r===o.r&&G.dr.c===o.c?3:walkF(p),x,y+8,72,p&&p.f))continue;
+    if(t==='a'&&IMG.arch[0].ok){const v=o.dir==='N'||o.dir==='S',sh=fx.lines.find(l=>l.r===o.r&&l.c===o.c),f=sh?(sh.t>.45?(v?4:1):(v?5:2)):(p&&p.mv>1.2?6+(Math.floor(time*7)%2):(v?3:0));spr('arch',f,x,y+8,66,1);cx.font='bold 15px Rubik';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='rgba(0,0,0,.55)';const ax=v?'↕':'↔';cx.strokeText(ax,x,y+22);cx.fillStyle='#fff';cx.fillText(ax,x,y+22);continue}
+    if(t==='p')drawPeasant(o,x,y);else if(t==='k')drawKnight(o,x,y);else if(t==='h')drawKnight(o,x,y,1);else if(t==='a')drawArcher(o,x,y);else{const f=G.defeated&&!G.over?3:o.hide?4:fx.red>.3?5:fx.breath>0?3:walkF(p);if(!spr('dragon',f,x,y+10,132,o.face||1))drawDragon(o,x,y)}}
+  // arrows line
+  for(const l of fx.lines){cx.strokeStyle=`rgba(255,240,200,${l.t})`;cx.lineWidth=4;cx.setLineDash([14,10]);cx.beginPath();if(l.vert){cx.moveTo(l.c*100+50,0);cx.lineTo(l.c*100+50,W)}else{cx.moveTo(0,l.r*100+50);cx.lineTo(W,l.r*100+50)}cx.stroke();cx.setLineDash([])}
+  if(IMG.arrow[0].ok)for(const l of fx.lines){const pr=1-l.t/.7,ax=l.c*100+50,ay=l.r*100+40;for(const sg of[-1,1]){cx.save();if(l.vert){cx.translate(ax,ay+sg*pr*520);cx.rotate(sg*Math.PI/2)}else{cx.translate(ax+sg*pr*520,ay);if(sg<0)cx.scale(-1,1)}{const A=IMG.arrow[0],ah=48*A.naturalHeight/A.naturalWidth;cx.drawImage(A,-24,-ah/2,48,ah)};cx.restore()}}
+  for(const a of fx.anims){const n=IMG[a.k].length,i=Math.min(n-1,Math.floor(a.t/a.d*n*(a.loop||1))%n);spr(a.k,i,a.x,a.y,a.h)}
+  for(const p of fx.parts){const t=p.life/p.max;if(p.smoke){cx.fillStyle=`rgba(70,70,70,${t*.35})`}else cx.fillStyle=t>.6?'#fff3a0':t>.3?'#ffb11f':'#e8461a';cx.globalAlpha=p.smoke?1:Math.min(1,t*1.5);cx.beginPath();cx.arc(p.x,p.y,p.s*(p.smoke?2-t:.5+t*.6),0,7);cx.fill()}
+  cx.globalAlpha=1;
+  if(fx.red>0){cx.fillStyle=`rgba(200,0,0,${fx.red*.35})`;cx.fillRect(0,0,W,W)}
+  if(G.defeated&&!G.over){cx.fillStyle=`rgba(255,90,0,${.08+.05*Math.sin(time*9)})`;cx.fillRect(0,0,W,W)}
+  if(fx.bigT>0){cx.globalAlpha=Math.min(1,fx.bigT);cx.font=fx.size+'px "Pirata One",serif';cx.textAlign='center';cx.lineWidth=8;cx.strokeStyle='#3a1405';cx.strokeText(fx.big,W/2,W/2);cx.fillStyle='#ffd23f';cx.fillText(fx.big,W/2,W/2);cx.globalAlpha=1}
+}
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;time+=dt;
+  for(const p of fx.parts){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt}fx.parts=fx.parts.filter(p=>p.life>0);if(fx.parts.length>500)fx.parts.splice(0,fx.parts.length-500);
+  for(const l of fx.lines)l.t-=dt;for(const a of fx.anims)a.t+=dt;fx.breath=Math.max(0,(fx.breath||0)-dt);fx.anims=fx.anims.filter(a=>a.t<a.d);fx.lines=fx.lines.filter(l=>l.t>0);fx.red=Math.max(0,fx.red-dt*2);fx.shake=Math.max(0,fx.shake-dt);fx.bigT=Math.max(0,fx.bigT-dt);
+  render();requestAnimationFrame(loop)}
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*5,y=(e.clientY-r.top)/r.height*5;if(x<0||y<0||x>=5||y>=5)return;tapTile(Math.floor(y)*5+Math.floor(x))});
+
+/* ================= PANEL ================= */
+function ui(){
+  const S=$('side');
+  if(!G){S.innerHTML=`<p class="lab">${esc(L.goal)}</p>`;return}
+  const P=cp(),D=G.dr,ph=G.phase==='choose'||G.phase==='act'?L.phase1:G.phase==='board'?L.phase2:L.phaseEnd;
+  const belly=G.belly?'<i></i>'.repeat(G.belly):'<em>0!</em>';
+  const mine=myTurn(),act=mine&&G.phase==='act'&&!busy&&!G.over&&!G.defeated;
+  const pe=peasAt(D.r,D.c).some(p=>!p.fl),co=cottageAt(D.r,D.c),t=tileAt(D.r,D.c);
+  const btn=(a,lab,ok,cost)=>`<button data-a="${a}" ${act&&ok?'':'disabled'}>${ICO[a]||''}<span>${esc(lab)}${cost!=null?` · ${cost}`:''}</span></button>`;
+  hint='';if(act&&!mode){if(co&&!co.b&&t.b&&!canBurnCottage(co))hint=L.needCot;else if(t.t==='lake'&&!t.b&&!canBurnTile(D.r,D.c))hint=L.needLake}
+  if(mode)hint=L.pick;
+  const sp=[];if(G.f.long)sp.push(['long',cn('faisca')]);if(G.f.adj)sp.push(['adj',cn('bafa')]);if(G.f.fly)sp.push(['fly',cn('voo')]);
+  const M=G.lastMov;
+  const chips=[];if(G.f.noKnights)chips.push(cn('neboa'));if(G.f.noArrow)chips.push(cn('sono'));if(G.f.folga)chips.push(cn('folga'));if(G.f.freeChomp)chips.push(cn('fame'));if(G.f.shield)chips.push(P.item.n[lang]);if(G.f.freeMove)chips.push(P.item.n[lang]);
+  const pk=G.cur+'|'+G.phase;if(pk!==lastPk){lastPk=pk;if(G.phase==='choose'||(G.phase==='act'&&!fx.bigT)){if(G.phase==='choose'){fx.big=pname(P);fx.size=40;fx.bigT=1.4}}else if(G.phase==='board'){fx.big=L.phase2;fx.size=30;fx.bigT=1.5}}
+  S.innerHTML=`
+  <div class="who"><h3>${esc(pname(P))}${online&&P.seat===online.seat?" "+esc(L.you):""}</h3><span class="phase">${online?esc(L.lobbyT+" "+online.code)+" · ":""}${esc(ph)}</span></div>
+  <div class="stats">
+    <div class="stat"><small>${ic(0)} ${L.ap}</small><b>${G.ap}</b><span class="pips">${Array.from({length:Math.min(G.ap,6)},()=>`<svg viewBox="-6 -10 12 17"><path d="${FLP}" fill="#ff7a1a"/></svg>`).join("")}</span></div>
+    <div class="stat"><small>${ic(1)} ${L.belly}</small><div class="belly">${belly}</div></div>
+    <div class="stat"><small>${ic(2)} ${L.void}</small><b>${G.voidN}</b></div>
+  </div>
+  ${!mine&&!G.over?`<p class="wait">${esc(fm(L.waitTurn,{p:pname(P)}))}</p>`:''}
+  ${mine&&G.phase==='choose'?`<div><p class="lab">${L.hand}</p><div class="hand">${P.hand.map((c,i)=>`<div class="ac">${c.k in ARTF?`<img class="art2" src="${AP}cartas/${ARTF[c.k]}.png" alt="">`:ART[c.k]()}<span class="nm">${esc(cn(c.k))}</span><span class="apb">${CARDS[c.k].ap} ${L.ap}</span><span class="ds">${esc(CARDS[c.k].d[lang])}</span>
+     <div class="row"><button class="play" data-play="${i}" ${busy?'disabled':''}>${L.play}</button><button class="disc" data-disc="${i}" ${busy?'disabled':''}>${L.discard}</button></div></div>`).join('')}</div></div>`:''}
+  ${mine&&G.phase==='act'?`<div class="acts">
+    ${sp.map(([k,n])=>`<button class="sp" data-sp="${k}" ${act&&!mode?'':'disabled'}>${esc(n)} (${L.free})</button>`).join('')}
+    ${btn('burnTile',L.burnTile,canBurnTile(D.r,D.c)&&G.ap>=1&&!mode,1)}
+    ${btn('burnCottage',L.burnCottage,co&&canBurnCottage(co)&&G.ap>=1&&!mode,1)}
+    ${btn('burnPeasant',L.burnPeasant,pe&&G.ap>=1&&!mode,1)}
+    ${btn('chomp',L.chomp,pe&&(G.f.freeChomp||G.ap>=1)&&!mode,G.f.freeChomp?0:1)}
+    ${btn('burrow',L.burrow,t.t==='tunnel'&&G.ap>=1&&!mode,1)}
+    ${btn('hide',L.hide,t.t==='mountain'&&!mode&&(P.keeper.id==='frade'||G.ap>=1),P.keeper.id==='frade'?0:1)}
+    ${P.ready&&!G.itemUsed&&!mode?`<button class="itm" data-a="item" ${act?'':'disabled'}>${ICO.item}<span>${esc(L.use)}: ${esc(P.item.n[lang])}</span></button>`:''}
+    ${mode?`<button class="end" data-a="cancel">${L.cancel}</button>`:btn('end',L.end,true)}
+  </div>`:''}
+  ${mine&&G.phase==='end'&&!G.over?`<div class="acts"><button class="end" data-a="next">${L.next}</button></div>`:''}
+  ${chips.length&&!G.over?`<p class="chips"><span>${esc(L.active)}</span>${chips.map(c=>`<b>${esc(c)}</b>`).join('')}</p>`:''}
+  <p class="hint">${esc(hint)}</p>
+  ${M?`<div class="mov"><p class="lab">${esc(L.mvTitle)}</p>
+    <div class="mrow">${ico(hs(14,18,1.1)+pz(30,17,1.2))}<span>${esc(fm(L.mvSpawn,{n:M.n}))}</span></div>
+    <div class="mrow">${ico(pz(20,16,1.5))}<span>${esc(L.mvPeas)} <b class="arr">${ARROW[M.pd]}</b>${M.rep?` ${esc(L.mvRep)}`:''}</span></div>
+    <div class="mrow">${ico(kn(13,16,1.2)+ac2(29,16,1.2))}<span>${esc(L.mvKn)} <b class="arr">${M.path.map(d=>ARROW[d]).join(' ')}</b></span></div></div>`:''}
+  <details class="kpd" id="kpd" ${kpOpen?"open":""}><summary>${esc(L.keeper)}: ${esc(P.keeper.n)} · ${esc(L.item)}: ${esc(P.item.n[lang])}${P.ready?"":" ("+esc(L.spentW)+")"}</summary><div class="kp">
+    <div class="pc"><small>${L.keeper}</small><b>${esc(P.keeper.n)}</b>${esc(P.keeper.d[lang])}</div>
+    <div class="pc item ${P.ready?'':'spent'}"><small>${L.item}</small><b>${esc(P.item.n[lang])}</b>${esc(P.item.d[lang])}<span class="rc">${esc(RC[P.item.rc][lang])}</span>
+      <button data-a="item" ${act&&P.ready&&!G.itemUsed&&!mode?'':'disabled'}>${L.use}</button></div>
+  </div></details>
+  <div class="decks"><span>${L.actDeck}: ${G.act.length}</span><span>${L.movDeck}: ${G.mov.length}</span></div>
+  <ol class="log">${G.log.slice(0,12).map(l=>`<li>${esc(l)}</li>`).join('')}</ol>`;
+}
+$('side').addEventListener('toggle',e=>{if(e.target.id==='kpd')kpOpen=e.target.open},true);
+$('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.play!=null)return playCard(+b.dataset.play,false);
+  if(b.dataset.disc!=null)return playCard(+b.dataset.disc,true);
+  if(b.dataset.sp)return special(b.dataset.sp);
+  const a=b.dataset.a;if(a==='item')return useItem();if(a==='cancel'){mode=null;return ui()}if(a==='next')return nextTurn();doAct(a)});
+
+/* ================= OVERLAY ================= */
+function showOv(P){
+  const ov=$('ov'),C=$('ovCard');ov.hidden=false;
+  if(screen==='setup')C.innerHTML=`<h2>Chamuscón</h2><p>${esc(L.goal)}</p>
+   <p class="sec">${esc(L.local)}</p><p>${esc(L.players)}</p><div class="nums">${[1,2,3,4,5,6].map(n=>`<button data-n="${n}" class="${n===nPlayers?'on':''}">${n}</button>`).join('')}</div><p class="small">${esc(L.solo)}</p><button class="go" data-o="start">${L.start}</button>
+   <p class="sec">${esc(L.onlineT)}</p><input class="in" id="inName" placeholder="${esc(L.name)}" value="${esc(myName)}" maxlength="20" autocomplete="nickname">
+   <button class="go" data-o="create">${esc(L.create)}</button>
+   <div class="joinrow"><input class="in" id="inCode" placeholder="${esc(L.code)}" value="${esc(codeIn)}" maxlength="4" autocapitalize="characters"><button class="go2" data-o="join">${esc(L.join)}</button></div>
+   ${lastCode?`<button class="go2" data-o="rejoin">${esc(L.rejoin)} ${esc(lastCode)}</button>`:''}
+   <p class="err" id="ovErr"></p>`;
+  else if(screen==='lobby'){const pl=(lobby&&lobby.players)||[];C.innerHTML=`<h2>${esc(L.lobbyT)}</h2><p>${esc(L.share)}</p><p class="code">${esc(online.code)}</p>
+   <ul class="pl">${pl.map((n,i)=>`<li>${esc(n)}${i===online.seat?' '+esc(L.you):''}</li>`).join('')}</ul>
+   ${online.seat===0?`<button class="go" data-o="ostart" ${pl.length<2?'disabled':''}>${esc(L.startOnline)}</button>${pl.length<2?`<p class="small">${esc(L.need2)}</p>`:''}`:`<p>${esc(L.waitHost)}</p>`}
+   <p><button class="go2" data-o="leave">${esc(L.leave)}</button></p>`}
+  else if(screen==='rules')C.innerHTML=`<h2>${L.rules}</h2><ul>${L.R.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><button class="go" data-o="close">${L.close}</button>`;
+  else if(screen==='banner')C.innerHTML=`<h2>${esc(L.turn)}</h2><p>${esc(L.passTo)} <b>${esc(pname(P||cp()))}</b></p><button class="go" data-o="ready">${L.ready}</button>`;
+  else{const k=screen;C.innerHTML=`<h2>${esc(L[k])}</h2><p>${esc(L[k+'Txt'])}</p><button class="go" data-o="again">${L.again}</button>`}
+}
+let prevScreen=null;
+$('ovCard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;snd(440,.06);
+  if(b.dataset.n){nPlayers=+b.dataset.n;return showOv()}
+  const o=b.dataset.o;
+  if(o==='start')newGame();
+  else if(o==='close'){screen=prevScreen||'play';prevScreen=null;if(screen==='play')$('ov').hidden=true;else showOv()}
+  else if(o==='ready'){screen='play';$('ov').hidden=true;const r=bannerRes;bannerRes=null;r&&r()}
+  else if(o==='again'||o==='leave'){leaveOnline();screen='setup';G=null;ui();showOv()}
+  else if(o==='create'||o==='join'||o==='rejoin'){b.disabled=true;goOnline(o).finally(()=>{b.disabled=false})}
+  else if(o==='ostart')onlineStart()});
+$('ovCard').addEventListener('input',e=>{if(e.target.id==='inName')myName=e.target.value;if(e.target.id==='inCode')codeIn=e.target.value.toUpperCase()});
+$('bRules').onclick=()=>{if(screen==='rules')return;prevScreen=screen;screen='rules';showOv()};
+
+/* ================= EN LIÑA (Supabase xogos) ================= */
+const SB_URL='https://pmvbllviitutbnoqpnrs.supabase.co',SB_KEY='sb_publishable_TV9NN3ZpxWjBNnOTqs9-lw_jgS5EZff';
+function loadSB(){return new Promise((res,rej)=>{if(window.supabase)return res();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+async function sbInit(){await loadSB();if(!sb)sb=window.supabase.createClient(SB_URL,SB_KEY)}
+async function goOnline(kind){
+  const err=t=>{const e=$('ovErr');if(e)e.textContent=t};
+  const name=myName.trim();if(!name)return err(L.needName);store.set('cham-name',name);
+  try{
+    await sbInit();let code,seat;
+    if(kind==='create'){const r=await sb.rpc('cham_crear',{p_nome:name});if(r.error)throw r.error;code=r.data;seat=0}
+    else{code=(kind==='rejoin'?lastCode:codeIn).trim().toUpperCase();if(!code)return err(L.errCode);
+      const r=await sb.rpc('cham_unirse',{p_code:code,p_nome:name});if(r.error)throw r.error;
+      if(r.data===-2)return err(L.errCode);if(r.data===-1)return err(L.errStarted);if(r.data===-3)return err(L.errFull);seat=r.data}
+    online={code,seat,ver:0};lastCode=code;store.set('cham-last',code);
+    subscribe();await refetch();
+  }catch(e){err(L.errOnline)}
+}
+async function refetch(){if(!online)return;const r=await sb.from('cham_partidas').select('state,version').eq('code',online.code).single();if(!r.error&&r.data)onRemote(r.data,true)}
+function onRemote(row,force){
+  if(!online||!row)return;if(!force&&row.version<=online.ver)return;online.ver=row.version;const st=row.state;
+  if(st.lobby){lobby=st;G=null;screen='lobby';showOv();ui();return}
+  applyGame(st);
+}
+function applyGame(st){
+  const old=G;G=st;
+  if(old&&old.tiles){
+    G.tiles.forEach((t,i)=>{if(t.b&&!old.tiles[i].b)burst(Math.floor(i/5),i%5,12)});
+    G.cottages.forEach((c,i)=>{if(c.b&&old.cottages[i]&&!old.cottages[i].b){burst(c.r,c.c,24);snd(120,.4,'sawtooth',500,.07)}});
+    if((G.hits||0)>(old.hits||0)){fx.anims.push({k:'expl',x:G.dr.c*100+50,y:G.dr.r*100+70,t:0,d:.6,h:60});fx.red=1;fx.shake=.4;snd(220,.4,'sawtooth',70,.1)}
+    if(G.defeated&&!old.defeated){fx.big=L.rage;fx.size=60;fx.bigT=2.5}
+    if(G.shot&&(!old.shot||G.shot.n!==old.shot.n))fx.lines.push({vert:G.shot.vert,r:G.shot.r,c:G.shot.c,t:.7});
+  }
+  lastSent=JSON.stringify(G);
+  if(G.over&&G.result){if(screen!==G.result){screen=G.result;showOv()}}
+  else if(screen==='lobby'||screen==='setup'){screen='play';$('ov').hidden=true}
+  if(!G.over&&G.phase==='start'&&myTurn()&&!starting)startTurn(false);
+  ui();
+}
+function subscribe(){
+  if(chan)sb.removeChannel(chan);
+  chan=sb.channel('cham-'+online.code).on('postgres_changes',{event:'UPDATE',schema:'public',table:'cham_partidas',filter:'code=eq.'+online.code},p=>onRemote(p.new)).subscribe();
+  clearInterval(pollT);pollT=setInterval(async()=>{if(!online||pushing)return;try{const r=await sb.from('cham_partidas').select('state,version').eq('code',online.code).gt('version',online.ver).maybeSingle();if(r.data)onRemote(r.data)}catch(e){}},2000);
+}
+function leaveOnline(){if(chan&&sb)sb.removeChannel(chan);chan=null;clearInterval(pollT);online=null;lobby=null}
+async function doPush(s){pushing=true;try{const r=await sb.rpc('cham_gardar',{p_code:online.code,p_state:JSON.parse(s),p_ver:online.ver});if(!r.error){if(r.data===-1)await refetch();else online.ver=r.data}}catch(e){}pushing=false}
+async function forcePush(){while(pushing)await wait(40);const s=JSON.stringify(G);lastSent=s;await doPush(s)}
+setInterval(()=>{if(!online||!G||pushing||!G.players)return;if(!(G.players[G.cur].seat===online.seat))return;const s=JSON.stringify(G);if(s!==lastSent){lastSent=s;doPush(s)}},300);
+async function onlineStart(){if(!lobby||lobby.players.length<2)return;G=buildGame(lobby.players.length,lobby.players);G.phase='start';screen='play';$('ov').hidden=true;await forcePush();ui();startTurn(false)}
+
+/* ================= IDIOMA ================= */
+function applyLang(){
+  L=T[lang];document.documentElement.lang=lang;
+  $('tSub').textContent=L.sub;$('tFoot').textContent=L.foot;$('bRules').textContent=L.rules;
+  $('flagCur').innerHTML=FLAGS[lang];
+  $('flagList').innerHTML=Object.keys(FLAGS).filter(k=>k!==lang).map(k=>`<button class="flagbtn" data-l="${k}" aria-label="${k}">${FLAGS[k]}</button>`).join('');
+  ui();sBtn();if(!$('ov').hidden)showOv();
+}
+$('flagCur').onclick=e=>{e.stopPropagation();$('flagList').classList.toggle('open')};
+$('flagList').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;lang=b.dataset.l;store.set('chamuscon-lang',lang);$('flagList').classList.remove('open');applyLang()};
+document.addEventListener('click',()=>$('flagList').classList.remove('open'));
+
+applyLang();showOv();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

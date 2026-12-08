@@ -66,6 +66,15 @@ Tamaños que usa ahora (puedes usar otros, pero iguales dentro de la misma carpe
 
 Si ya tenías el `index.html` antiguo, este lo sustituye.
 
+## Instalar en el móvil como app
+
+El juego se puede instalar en la pantalla de inicio y el modo local funciona sin internet (el modo en línea sí necesita conexión). Solo funciona desde la dirección de Vercel.
+
+- **iPhone (Safari):** abre la dirección del juego, toca el botón **Compartir** (el cuadrado con la flecha hacia arriba) y elige **Añadir a pantalla de inicio**.
+- **Android (Chrome):** abre la dirección del juego, toca los **tres puntos** de arriba a la derecha y elige **Instalar aplicación** (o **Añadir a pantalla de inicio**).
+
+Archivos que lo hacen posible: `manifest.json`, `sw.js` y los iconos `assets/interface/icona-*.png`. Si añades imágenes nuevas, no hace falta tocar `sw.js`: las guarda la primera vez que se usan.
+
 ## Vercel
 
 Si el repositorio ya está conectado a Vercel, se actualiza solo en un minuto después del commit. Si no:

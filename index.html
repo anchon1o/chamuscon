@@ -120,6 +120,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulatio
 .acts button:disabled{opacity:.35;cursor:default}
 .hint{font-size:13px;color:var(--fire2);min-height:1em;margin:0}
 .mov{background:rgba(0,0,0,.25);border-radius:10px;padding:8px 10px;font-size:14px;display:flex;flex-direction:column;gap:4px}
+.mvh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mov button.peek{font:inherit;font-size:12px;background:#3a2a1a;color:var(--ink);border:1px solid #6b4a2a;border-radius:8px;padding:4px 8px;min-height:30px;cursor:pointer;white-space:nowrap}
+.mov.pv{border:1px solid rgba(255,80,60,.55)}.mov .lg{margin:2px 0 0;font-size:12px;color:var(--ink2);line-height:1.3}
+.rh{margin:14px 0 8px}.rmv{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.rmi{display:flex;gap:10px;align-items:center;text-align:start;font-size:14px;line-height:1.35}.rmi b{display:block;margin-bottom:2px}
+.rdg{width:140px;height:auto;flex:none;background:#f4e4bc;border-radius:8px}
 .mov .lab{margin:0;color:var(--fire2);font-weight:600}
 .mrow{display:flex;gap:8px;align-items:center;line-height:1.3}.mrow .ico{flex:none;width:34px;height:26px;background:#f4e4bc;border-radius:6px}
 .art{width:100%;height:auto;display:block;background:linear-gradient(#cfe3b0,#a9cf86);border-radius:8px;border:1px solid #c9a86a;margin-bottom:4px}
@@ -728,6 +734,7 @@ function render(){
   // highlights
   let hl=[];if(!busy&&G.phase==='act'&&!G.over){if(mode)hl=mode.t;else if(G.ap>0||G.f.freeMove)hl=moveTargets()}
   for(const i of hl){const x=(i%5)*100,y=Math.floor(i/5)*100;cx.fillStyle=mode?'rgba(255,210,63,.25)':'rgba(255,255,255,.16)';cx.fillRect(x+3,y+3,94,94);cx.setLineDash([8,6]);cx.strokeStyle=mode?'#ffd23f':'rgba(255,255,255,.8)';cx.lineWidth=2.5;cx.strokeRect(x+4,y+4,92,92);cx.setLineDash([])}
+  drawPreview();
   {const x=G.dr.c*100,y=G.dr.r*100,a=.45+.25*Math.sin(time*4);cx.strokeStyle=`rgba(255,210,63,${a})`;cx.lineWidth=4;cx.strokeRect(x+3,y+3,94,94)}
   // pieces
   const by={},items=[];const add=(o,t)=>{const k=o.r*5+o.c;(by[k]=by[k]||[]).push([o,t])};
@@ -742,6 +749,7 @@ function render(){
     if(t==='h'&&spr('ham',G.dr.r===o.r&&G.dr.c===o.c?3:walkF(p),x,y+8,72,p&&p.f))continue;
     if(t==='a'&&IMG.arch[0].ok){const v=o.dir==='N'||o.dir==='S',sh=fx.lines.find(l=>l.r===o.r&&l.c===o.c),f=sh?(sh.t>.45?(v?4:1):(v?5:2)):(p&&p.mv>1.2?6+(Math.floor(time*7)%2):(v?3:0));spr('arch',f,x,y+8,66,1);cx.font='bold 15px Rubik';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='rgba(0,0,0,.55)';const ax=v?'↕':'↔';cx.strokeText(ax,x,y+22);cx.fillStyle='#fff';cx.fillText(ax,x,y+22);continue}
     if(t==='p')drawPeasant(o,x,y);else if(t==='k')drawKnight(o,x,y);else if(t==='h')drawKnight(o,x,y,1);else if(t==='a')drawArcher(o,x,y);else{const f=G.defeated&&!G.over?(IMG.dragon[6].ok?6:3):o.hide?4:fx.red>.3?5:fx.breath>0?3:walkF(p);if(!spr('dragon',f,x,y+10,112,o.face||1))drawDragon(o,x,y)}}
+  peasBadges();
   // arrows line
   for(const l of fx.lines){cx.strokeStyle=`rgba(255,240,200,${l.t})`;cx.lineWidth=4;cx.setLineDash([14,10]);cx.beginPath();if(l.vert){cx.moveTo(l.c*100+50,0);cx.lineTo(l.c*100+50,W)}else{cx.moveTo(0,l.r*100+50);cx.lineTo(W,l.r*100+50)}cx.stroke();cx.setLineDash([])}
   if(IMG.arrow[0].ok)for(const l of fx.lines){const pr=1-l.t/.7,ax=l.c*100+50,ay=l.r*100+40;for(const sg of[-1,1]){cx.save();if(l.vert){cx.translate(ax,ay+sg*pr*520);cx.rotate(sg*Math.PI/2)}else{cx.translate(ax+sg*pr*520,ay);if(sg<0)cx.scale(-1,1)}{const A=IMG.arrow[0],ah=48*A.naturalHeight/A.naturalWidth;cx.drawImage(A,-24,-ah/2,48,ah)};cx.restore()}}
@@ -770,7 +778,7 @@ function ui(){
   hint='';if(act&&!mode){if(co&&!co.b&&t.b&&!canBurnCottage(co))hint=L.needCot;else if(t.t==='lake'&&!t.b&&!canBurnTile(D.r,D.c))hint=L.needLake}
   if(mode)hint=L.pick;
   const sp=[];if(G.f.long)sp.push(['long',cn('faisca')]);if(G.f.adj)sp.push(['adj',cn('bafa')]);if(G.f.fly)sp.push(['fly',cn('voo')]);
-  const M=G.lastMov;
+  const pv=peek&&(G.phase==='choose'||G.phase==='act')&&!G.over,M=pv?nextMov(0):G.lastMov,X=MVX[lang];
   const chips=[];if(G.f.noKnights)chips.push(cn('neboa'));if(G.f.noArrow)chips.push(cn('sono'));if(G.f.folga)chips.push(cn('folga'));if(G.f.freeChomp)chips.push(cn('fame'));if(G.f.shield)chips.push(P.item.n[lang]);if(G.f.freeMove)chips.push(P.item.n[lang]);
   const pk=G.cur+'|'+G.phase;if(pk!==lastPk){lastPk=pk;if(G.phase==='choose'||(G.phase==='act'&&!fx.bigT)){if(G.phase==='choose'){fx.big=pname(P);fx.size=40;fx.bigT=1.4}}else if(G.phase==='board'){fx.big=L.phase2;fx.size=30;fx.bigT=1.5}}
   S.innerHTML=`
@@ -797,10 +805,10 @@ function ui(){
   ${mine&&G.phase==='end'&&!G.over?`<div class="acts"><button class="end" data-a="next">${L.next}</button></div>`:''}
   ${chips.length&&!G.over?`<p class="chips"><span>${esc(L.active)}</span>${chips.map(c=>`<b>${esc(c)}</b>`).join('')}</p>`:''}
   <p class="hint">${esc(hint)}</p>
-  ${M?`<div class="mov"><p class="lab">${esc(L.mvTitle)}</p>
+  ${M||pv?`<div class="mov ${pv?'pv':''}"><div class="mvh"><p class="lab">${esc(pv?X.next:X.last)}</p><button class="peek" data-a="peek">${peek?'🙈 '+esc(X.hide):'👁 '+esc(X.see)}</button></div>${!M?`<p class="lg">${esc(X.unk)}</p>`:''}${M?`
     <div class="mrow">${ico(hs(14,18,1.1)+pz(30,17,1.2))}<span>${esc(fm(L.mvSpawn,{n:M.n}))}</span></div>
     <div class="mrow">${ico(pz(20,16,1.5))}<span>${esc(L.mvPeas)} <b class="arr">${ARROW[M.pd]}</b>${M.rep?` ${esc(L.mvRep)}`:''}</span></div>
-    <div class="mrow">${ico(kn(13,16,1.2)+ac2(29,16,1.2))}<span>${esc(L.mvKn)} <b class="arr">${M.path.map(d=>ARROW[d]).join(' ')}</b></span></div></div>`:''}
+    <div class="mrow">${ico(kn(13,16,1.2)+ac2(29,16,1.2))}<span>${esc(L.mvKn)} <b class="arr">${M.path.map(d=>ARROW[d]).join(' ')}</b></span></div>${pv?`<p class="lg">${esc(X.leg)}</p>`:''}`:''}</div>`:''}
   <details class="kpd" id="kpd" ${kpOpen?"open":""}><summary><img class="sm" src="${AP}gardians/${P.keeper.id}.webp" alt="">${esc(P.keeper.n)} · <img class="sm" src="${AP}obxectos/${P.item.id}.webp" alt="">${esc(P.item.n[lang])}${P.ready?"":" ("+esc(L.spentW)+")"}</summary><div class="kp">
     <div class="pc"><img class="pcim" src="${AP}gardians/${P.keeper.id}.webp" alt=""><small>${L.keeper}</small><b>${esc(P.keeper.n)}</b>${esc(P.keeper.d[lang])}</div>
     <div class="pc item ${P.ready?'':'spent'}"><img class="pcim ob" src="${AP}obxectos/${P.item.id}.webp" alt=""><small>${L.item}</small><b>${esc(P.item.n[lang])}</b>${esc(P.item.d[lang])}<span class="rc">${esc(RC[P.item.rc][lang])}</span>
@@ -814,7 +822,7 @@ $('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
   if(b.dataset.play!=null)return playCard(+b.dataset.play,false);
   if(b.dataset.disc!=null)return playCard(+b.dataset.disc,true);
   if(b.dataset.sp)return special(b.dataset.sp);
-  const a=b.dataset.a;if(a==='item')return useItem();if(a==='cancel'){mode=null;return ui()}if(a==='next')return nextTurn();doAct(a)});
+  const a=b.dataset.a;if(a==='item')return useItem();if(a==='cancel'){mode=null;return ui()}if(a==='next')return nextTurn();if(a==='peek'){peek=!peek;store.set('cham-peek',peek?'1':'0');return ui()}doAct(a)});
 
 /* ================= OVERLAY ================= */
 let menuTab='local',mFlags=false;
@@ -835,7 +843,78 @@ function renderMenu(){
    <div class="mtop"><button class="tool" data-o="rules">${esc(L.rules)}</button><div class="mflags"><button class="flagbtn" data-o="mflag" aria-label="Idioma">${FLAGS[lang]}</button><div class="flaglist ${mFlags?'open':''}">${Object.keys(FLAGS).filter(k=>k!==lang).map(k=>`<button class="flagbtn" data-ml="${k}" aria-label="${k}">${FLAGS[k]}</button>`).join('')}</div></div></div></div>
    <div class="mb">${body}</div></div>`;
 }
-function showRules(){const R=$('rulesM');R.hidden=false;R.innerHTML=`<div class="card"><div class="mhead"><h2>${esc(L.rules)}</h2><button class="go" data-o="closeR">${esc(L.close)}</button></div><ul>${L.R.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>`}
+
+const MVX={
+gl:{next:"Seguinte movemento (fase 2)",last:"Última carta de movemento",see:"Ver no taboleiro",hide:"Agochar",unk:"Toca barallar: non se sabe a seguinte",leg:"No taboleiro: vermello = por onde pasan os cabaleiros e onde dispara o arqueiro; frechas amarelas = aldeáns.",
+ how:"Como se move cada figura",
+ m:[["Dragón","Un cadro en cruz por cada PA. Non pode saír polo bordo (agás co Trasno). Pode estar no mesmo cadro ca outros."],
+ ["Aldeáns","Todos dan un paso na mesma dirección (a da carta). Varios poden estar no mesmo cadro e entón móvense xuntos. Se saen por un bordo, entran polo contrario."],
+ ["Cabaleiros","Fan o camiño da carta (1 a 3 pasos) e saen polo bordo contrario se cómpre. Se pasan polo cadro do dragón, golpe. Arranxan as casas queimadas por onde pasan."],
+ ["Arqueiro","Fai o mesmo camiño e dispara en toda a fila ou columna segundo o seu último paso (↑↓ columna, ←→ fila). Non fere ao dragón se está no seu mesmo cadro."],
+ ["O Martelón","Aparece ao primeiro golpe. Despois dos cabaleiros saca a súa propia carta e fai ese camiño."]]},
+es:{next:"Siguiente movimiento (fase 2)",last:"Última carta de movimiento",see:"Ver en el tablero",hide:"Ocultar",unk:"Toca barajar: no se sabe la siguiente",leg:"En el tablero: rojo = por dónde pasan los caballeros y dónde dispara el arquero; flechas amarillas = aldeanos.",
+ how:"Cómo se mueve cada figura",
+ m:[["Dragón","Una casilla en cruz por cada PA. No puede salir por el borde (salvo con el Trasno). Puede estar en la misma casilla que otros."],
+ ["Aldeanos","Todos dan un paso en la misma dirección (la de la carta). Varios pueden estar en la misma casilla y entonces se mueven juntos. Si salen por un borde, entran por el contrario."],
+ ["Caballeros","Hacen el camino de la carta (1 a 3 pasos) y salen por el borde contrario si hace falta. Si pasan por la casilla del dragón, golpe. Reparan las casas quemadas por donde pasan."],
+ ["Arquero","Hace el mismo camino y dispara en toda la fila o columna según su último paso (↑↓ columna, ←→ fila). No hiere al dragón si está en su misma casilla."],
+ ["El Martillón","Aparece con el primer golpe. Después de los caballeros saca su propia carta y hace ese camino."]]},
+ca:{next:"Següent moviment (fase 2)",last:"Última carta de moviment",see:"Mostra al tauler",hide:"Amaga",unk:"Toca remenar: no se sap la següent",leg:"Al tauler: vermell = per on passen els cavallers i on dispara l'arquer; fletxes grogues = pagesos.",
+ how:"Com es mou cada figura",
+ m:[["Drac","Una casella en creu per cada PA. No pot sortir per la vora (llevat del Trasno). Pot estar a la mateixa casella que altres."],
+ ["Pagesos","Tots fan un pas en la mateixa direcció (la de la carta). N'hi pot haver diversos a la mateixa casella i llavors es mouen junts. Si surten per una vora, entren per la contrària."],
+ ["Cavallers","Fan el camí de la carta (1 a 3 passos) i surten per la vora contrària si cal. Si passen per la casella del drac, cop. Reparen les cases cremades per on passen."],
+ ["Arquer","Fa el mateix camí i dispara a tota la fila o columna segons el darrer pas (↑↓ columna, ←→ fila). No fereix el drac si és a la seva mateixa casella."],
+ ["El Martellot","Apareix amb el primer cop. Després dels cavallers treu la seva pròpia carta i fa aquell camí."]]},
+eu:{next:"Hurrengo mugimendua (2. fasea)",last:"Azken mugimendu-karta",see:"Taulan ikusi",hide:"Ezkutatu",unk:"Nahastu behar da: ez dakigu hurrengoa",leg:"Taulan: gorria = zaldunak nondik pasatzen diren eta arkulariak non jaurtitzen duen; gezi horiak = nekazariak.",
+ how:"Nola mugitzen den pieza bakoitza",
+ m:[["Herensugea","Gurutzean lauki bat EP bakoitzeko. Ezin da ertzetik irten (Trasnorekin izan ezik). Beste batzuen lauki berean egon daiteke."],
+ ["Nekazariak","Denek urrats bat ematen dute norabide berean (kartarena). Hainbat egon daitezke lauki berean, eta orduan elkarrekin mugitzen dira. Ertz batetik irtenez gero, kontrakotik sartzen dira."],
+ ["Zaldunak","Kartaren bidea egiten dute (1-3 urrats) eta behar bada kontrako ertzetik irteten dira. Herensugearen laukitik pasatzen badira, kolpea. Pasatzen diren etxe erreak konpontzen dituzte."],
+ ["Arkularia","Bide bera egiten du eta azken urratsaren arabera errenkada edo zutabe osoan jaurtitzen du (↑↓ zutabea, ←→ errenkada). Ez dio herensugeari minik egiten bere lauki berean badago."],
+ ["Mailukaria","Lehen kolpearekin agertzen da. Zaldunen ondoren bere karta propioa ateratzen du eta bide hori egiten du."]]}};
+let peek=store.get('cham-peek','1')==='1';
+const nextMov=k=>G&&G.mov.length>k?G.mov[G.mov.length-1-k]:null;
+function simPath(o,path){const pts=[[o.r,o.c]];let r=o.r,c=o.c;for(const d of path){r=wrap(r+DIRS[d][0]);c=wrap(c+DIRS[d][1]);pts.push([r,c])}return pts}
+function drawPreview(){
+  if(!peek||!G||busy||G.over||G.defeated||!(G.phase==='choose'||G.phase==='act'))return;const M=nextMov(0);if(!M)return;
+  const red=new Set(),lines=[];const pulse=.75+.25*Math.sin(time*3);
+  const walkers=[];if(!G.f.noKnights){G.knights.forEach(k=>walkers.push([k,M.path,'#e0322a']));if(G.hammer.on){const M2=nextMov(1);if(M2)walkers.push([G.hammer,M2.path,'#a0302a'])}}
+  for(const[o,path,col]of walkers){const pts=simPath(o,path);pts.slice(1).forEach(([r,c])=>red.add(r*5+c));lines.push([pts,path,col])}
+  const A=G.archer,ap=simPath(A,M.path),ld=M.path[M.path.length-1],vert=ld==='N'||ld==='S',[ar,ac]=ap[ap.length-1];
+  if(!G.f.noArrow)for(let k=0;k<5;k++){const i=vert?k*5+ac:ar*5+k;if(i!==ar*5+ac)red.add(i)}
+  for(const i of red){const x=(i%5)*100,y=Math.floor(i/5)*100;cx.fillStyle=`rgba(220,30,20,${.34*pulse})`;cx.fillRect(x+2,y+2,96,96);cx.strokeStyle=`rgba(255,80,60,${.6*pulse})`;cx.lineWidth=2;cx.strokeRect(x+3,y+3,94,94)}
+  lines.push([ap,M.path,'#ff9a3d']);
+  const seg=(x1,y1,x2,y2,col,head)=>{cx.strokeStyle='rgba(0,0,0,.55)';cx.lineWidth=7;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();cx.strokeStyle=col;cx.lineWidth=4;cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();
+    if(head){const a=Math.atan2(y2-y1,x2-x1);cx.fillStyle=col;cx.strokeStyle='rgba(0,0,0,.6)';cx.lineWidth=2;cx.beginPath();cx.moveTo(x2+Math.cos(a)*6,y2+Math.sin(a)*6);cx.lineTo(x2-Math.cos(a-.5)*14,y2-Math.sin(a-.5)*14);cx.lineTo(x2-Math.cos(a+.5)*14,y2-Math.sin(a+.5)*14);cx.closePath();cx.stroke();cx.fill()}};
+  lines.forEach(([pts,path,col],li)=>{const off=(li-(lines.length-1)/2)*7;cx.setLineDash([]);
+    for(let k=0;k<path.length;k++){const[r1,c1]=pts[k],[r2,c2]=pts[k+1],dr=DIRS[path[k]][0],dc=DIRS[path[k]][1],last=k===path.length-1;
+      const x1=c1*100+50+off,y1=r1*100+50+off,wrapd=Math.abs(r2-r1)>1||Math.abs(c2-c1)>1;
+      if(!wrapd)seg(x1,y1,c2*100+50+off,r2*100+50+off,col,last);
+      else{seg(x1,y1,x1+dc*48,y1+dr*48,col,false);const x2=c2*100+50+off,y2=r2*100+50+off;seg(x2-dc*48,y2-dr*48,x2,y2,col,last)}}
+    const[er,ec]=pts[pts.length-1];cx.fillStyle=col;cx.strokeStyle='rgba(0,0,0,.6)';cx.lineWidth=2;cx.beginPath();cx.arc(ec*100+50+off,er*100+50+off,5,0,7);cx.fill();cx.stroke()});
+  // aldeáns: frechas amarelas desde cada cadro con aldeáns e casas que botarán xente
+  const from=new Set(G.peasants.map(p=>p.r*5+p.c));
+  if(!G.f.folga){let need=M.n-G.peasants.length,b=G.belly;for(const co of G.cottages){if(need<=0||b<=0)break;if(!co.b&&!peasAt(co.r,co.c).length){from.add(co.r*5+co.c);need--;b--;
+    const x=co.c*100+18,y=co.r*100+18;cx.fillStyle='#ffd23f';cx.strokeStyle='rgba(0,0,0,.7)';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,11,0,7);cx.fill();cx.stroke();cx.fillStyle='#2a1200';cx.font='bold 17px Rubik';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('+',x,y+1);cx.textBaseline='alphabetic'}}}
+  const[dr,dc]=DIRS[M.pd];for(const i of from){const x=(i%5)*100+50,y=Math.floor(i/5)*100+50;seg(x+dc*18,y+dr*18,x+dc*46,y+dr*46,'#ffd23f',true)}
+}
+function peasBadges(){if(!G)return;const n={};G.peasants.forEach(p=>{const k=p.r*5+p.c;n[k]=(n[k]||0)+1});
+  for(const k in n){if(n[k]<2)continue;const x=(k%5)*100+86,y=Math.floor(k/5)*100+14;cx.fillStyle='#ffd23f';cx.strokeStyle='rgba(0,0,0,.75)';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,11,0,7);cx.fill();cx.stroke();cx.fillStyle='#2a1200';cx.font='bold 15px Rubik';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('×'+n[k],x,y+1);cx.textBaseline='alphabetic'}}
+function ruleDiag(kind){const S=30,cell=(r,c,f)=>`<rect x="${c*S}" y="${r*S}" width="${S}" height="${S}" fill="${f}" stroke="#c9a86a" stroke-width=".8"/>`,
+  im=(n,i,r,c,h=28)=>`<image href="${AP}${FR[n][i]}.webp" x="${c*S+S/2-h/2}" y="${r*S+S-h-1}" width="${h}" height="${h}" preserveAspectRatio="xMidYMax meet"/>`,
+  ar=(r1,c1,r2,c2,col='#7a2a0a',d='')=>`<line x1="${(c1+(c2-c1)*.3)*S+S/2}" y1="${(r1+(r2-r1)*.3)*S+S/2}" x2="${(c2-(c2-c1)*.15)*S+S/2}" y2="${(r2-(r2-r1)*.15)*S+S/2}" stroke="${col}" stroke-width="2.4" ${d?'stroke-dasharray="3 2"':''} marker-end="url(#rh${col.slice(1)})"/>`,
+  X=(r,c)=>`<text x="${c*S+S/2}" y="${r*S+S/2+5}" text-anchor="middle" font-size="16" font-weight="700" fill="#c0281c">✕</text>`;
+  let g='';const bg=new Array(25).fill('#e9dcb5'),red=[];let top='';
+  if(kind===0){[1*5+4,3*5+4,2*5+3].forEach(i=>bg[i]='#fff1a8');top=im('dragon',0,2,4,34)+ar(2,4,1,4,'#2e7d32')+ar(2,4,3,4,'#2e7d32')+ar(2,4,2,3,'#2e7d32')+`<line x1="${4*S+S/2}" y1="${2*S+S/2}" x2="${5*S+6}" y2="${2*S+S/2}" stroke="#c0281c" stroke-width="2.4"/>`+X(2,5)}
+  if(kind===1){top=im('peas',0,1,1)+im('peas',0,3,2)+im('peas',0,3,2,22).replace(/x="([\d.]+)"/,(m,v)=>`x="${+v+5}"`)+im('peas',0,1,4)+`<circle cx="${2*S+S-3}" cy="${3*S+4}" r="5" fill="#ffd23f" stroke="#000" stroke-width=".7"/><text x="${2*S+S-3}" y="${3*S+7}" font-size="7" text-anchor="middle" font-weight="700">2</text>`+ar(1,1,1,2,'#c98a00')+ar(3,2,3,3,'#c98a00')+`<line x1="${4*S+S/2}" y1="${1*S+S/2}" x2="${5*S}" y2="${1*S+S/2}" stroke="#c98a00" stroke-width="2.4" stroke-dasharray="3 2"/>`+ar(1,-.5,1,0,'#c98a00','d')}
+  if(kind===2){[[2,1],[1,1],[1,2]].forEach(([r,c])=>bg[r*5+c]='#f3b3a8');top=im('knight',0,3,1,30)+ar(3,1,2,1,'#c0281c')+ar(2,1,1,1,'#c0281c')+ar(1,1,1,2,'#c0281c')+im('dragon',0,1,1,32)}
+  if(kind===3){for(let r=0;r<5;r++)if(r!==1)bg[r*5+2]='#f3b3a8';bg[2*5+3]='#f3e0c0';top=im('arch',3,1,2,30)+`<image href="${AP}${FR.arch[0]}.webp" x="${3*S+2}" y="${2*S+2}" width="26" height="26" opacity=".35"/>`+ar(2,3,2,2,'#c0281c','d')+ar(2,2,1,2,'#c0281c','d')+`<line x1="${2*S+S/2}" y1="2" x2="${2*S+S/2}" y2="${5*S-2}" stroke="#c0281c" stroke-width="1.4" stroke-dasharray="5 3" opacity=".8"/>`}
+  if(kind===4){[[2,3],[2,4],[2,0]].forEach(([r,c])=>bg[r*5+c]='#f3b3a8');top=im('ham',0,2,2,32)+ar(2,2,2,3,'#8b1d14')+ar(2,3,2,4,'#8b1d14')+`<line x1="${4*S+S/2}" y1="${2*S+S/2}" x2="${5*S}" y2="${2*S+S/2}" stroke="#8b1d14" stroke-width="2.4" stroke-dasharray="3 2"/>`+ar(2,-.5,2,0,'#8b1d14','d')}
+  for(let i=0;i<25;i++)g+=cell(Math.floor(i/5),i%5,bg[i]);
+  const mk=['7a2a0a','2e7d32','c98a00','c0281c','8b1d14'].map(c=>`<marker id="rh${c}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#${c}"/></marker>`).join('');
+  return `<svg class="rdg" viewBox="-14 -2 ${5*S+28} ${5*S+4}"><defs>${mk}</defs>${g}${top}</svg>`}
+function showRules(){const R=$('rulesM');R.hidden=false;R.innerHTML=`<div class="card"><div class="mhead"><h2>${esc(L.rules)}</h2><button class="go" data-o="closeR">${esc(L.close)}</button></div><ul>${L.R.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><h3 class="rh">${esc(MVX[lang].how)}</h3><div class="rmv">${MVX[lang].m.map(([t,d],i)=>`<div class="rmi">${ruleDiag(i)}<div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join('')}</div></div>`}
 function showOv(P){
   const ov=$('ov'),C=$('ovCard');ov.hidden=false;
   if(screen==='setup'||screen==='lobby'){ov.hidden=true;renderMenu();return}

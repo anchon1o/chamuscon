@@ -77,6 +77,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulatio
 <div class="board">
   <div class="stage" id="stage">
     <canvas id="cv"></canvas>
+    <div class="toast" id="toast" hidden></div>
     <div class="ov" id="ov"><div class="card" id="ovCard"></div></div>
   </div>
 </div>
@@ -140,6 +141,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulatio
 .arr{font-weight:800;font-size:18px;letter-spacing:2px;color:var(--fire2)}
 .log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--ink2);display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto}
 .log li:first-child{color:var(--ink);font-weight:600}
+.pcim{display:block;width:100%;height:110px;object-fit:contain;margin:-2px 0 4px}.pcim.ob{height:70px}
+.kpd summary .sm{width:26px;height:26px;object-fit:contain;vertical-align:middle;margin-inline-end:4px}
+.acts .itm .ico{background:none!important}
+.toast{position:absolute;left:50%;top:10%;transform:translateX(-50%);z-index:4;width:min(78%,340px);background:var(--parch);border:3px solid #c9a86a;border-radius:12px;padding:8px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:tin .3s ease-out}
+.toast img{width:100%;border-radius:8px;display:block}.toast b{display:block;font:400 24px/1.1 "Pirata One",serif;color:#a8320f;margin-top:4px}
+.toast[hidden]{display:none}@keyframes tin{from{transform:translate(-50%,-20px);opacity:0}}
 .kpd summary{cursor:pointer;font-size:13px;color:var(--ink2);min-height:32px;display:flex;align-items:center}
 .kpd[open] summary{margin-bottom:6px}
 .acts .itm{background:#1f5f7a;border-color:#7fd0f0}
@@ -422,9 +429,10 @@ async function startTurn(first){
 function banner(P){return new Promise(res=>{bannerRes=res;screen='banner';showOv(P);})}
 
 /* ---- Martelón ---- */
+let toastT=null;function showToast(src,txt){const t=$('toast');t.innerHTML=`<img src="${src}" alt=""><b>${esc(txt)}</b>`;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)}
 async function hammerCard(){
   const H=G.hammer;
-  fx.big=cn('martelo');fx.size=44;fx.bigT=1.6;
+  showToast(AP+'cartas/martelon.webp',cn('martelo'));
   if(!H.on){H.on=true;H.r=2;H.c=2;fx.anims.push({k:'dust',x:250,y:285,t:0,d:.8,h:70});log('hamIn');snd(140,.4,'sawtooth',90,.1);await wait(500);if(clash(H))await hammerMove()}
   else{log('hamMove');await hammerMove()}
 }
@@ -593,11 +601,12 @@ const FR={
 const IMG={};for(const k in FR)IMG[k]=FR[k].map(p=>{const im=new Image();im.onload=()=>{im.ok=1};im.onerror=()=>{if(!im.fb){im.fb=1;im.src=AP+p+'.png'}};im.src=AP+p+'.webp';return im});
 const FB=`onerror="this.onerror=null;this.src=this.src.replace('.webp','.png')"`;
 document.documentElement.style.setProperty('--frame',`url(${AP}interface/marco-carta.webp)`);
-const ARTF={lume:'lume',faisca:'faisca',bafa:'bafarada',voo:'voo',fame:'barriga-baleira',neboa:'neboa',sono:'arqueiro-durmido',folga:'folga'};
+const ARTF={martelo:'martelon',lume:'lume',faisca:'faisca',bafa:'bafarada',voo:'voo',fame:'barriga-baleira',neboa:'neboa',sono:'arqueiro-durmido',folga:'folga'};
 const ICF=['pa','barriga','alen','monte','tunel','comer','seguinte'];
 const ic=i=>`<img class="ic2" src="${AP}iconas/${ICF[i]}.webp" ${FB} alt="">`;
 Object.assign(ICO,{chomp:ic(5),burrow:ic(4),hide:ic(3),end:ic(6),item:ICO.item});
-function spr(name,i,x,y,h,flip){const im=IMG[name]&&IMG[name][i];if(!im||!im.ok)return false;const w=h*im.naturalWidth/im.naturalHeight;cx.save();cx.translate(x,y);if(flip<0)cx.scale(-1,1);cx.drawImage(im,-w/2,-h,w,h);cx.restore();return true}
+function spr(name,i,x,y,h,flip){const im=IMG[name]&&IMG[name][i];if(!im||!im.ok)return false;const w=h*im.naturalWidth/im.naturalHeight;cx.save();cx.translate(x,y);if(flip<0)cx.scale(-1,1);if(OUTL[name]){cx.shadowColor='rgba(20,12,4,.75)';cx.shadowBlur=OUTL[name]}cx.drawImage(im,-w/2,-h,w,h);cx.restore();return true}
+const OUTL={dragon:7,peas:4,knight:4,ham:4,arch:4};
 const TILEIDX={plain:0,cottage:0,flowers:2,forest:4,mountain:6,lake:8,tunnel:10};
 let cotPrev=[],cotAt=[];
 const W=500,cv=$('cv'),cx=cv.getContext('2d');let dpr=1,time=0,last=0;
@@ -782,7 +791,7 @@ function ui(){
     ${btn('chomp',L.chomp,pe&&(G.f.freeChomp||G.ap>=1)&&!mode,G.f.freeChomp?0:1)}
     ${btn('burrow',L.burrow,t.t==='tunnel'&&G.ap>=1&&!mode,1)}
     ${btn('hide',L.hide,t.t==='mountain'&&!mode&&(P.keeper.id==='frade'||G.ap>=1),P.keeper.id==='frade'?0:1)}
-    ${P.ready&&!G.itemUsed&&!mode?`<button class="itm" data-a="item" ${act?'':'disabled'}>${ICO.item}<span>${esc(L.use)}: ${esc(P.item.n[lang])}</span></button>`:''}
+    ${P.ready&&!G.itemUsed&&!mode?`<button class="itm" data-a="item" ${act?'':'disabled'}><img class="ico" src="${AP}obxectos/${P.item.id}.webp" alt=""><span>${esc(L.use)}: ${esc(P.item.n[lang])}</span></button>`:''}
     ${mode?`<button class="end" data-a="cancel">${L.cancel}</button>`:btn('end',L.end,true)}
   </div>`:''}
   ${mine&&G.phase==='end'&&!G.over?`<div class="acts"><button class="end" data-a="next">${L.next}</button></div>`:''}
@@ -792,9 +801,9 @@ function ui(){
     <div class="mrow">${ico(hs(14,18,1.1)+pz(30,17,1.2))}<span>${esc(fm(L.mvSpawn,{n:M.n}))}</span></div>
     <div class="mrow">${ico(pz(20,16,1.5))}<span>${esc(L.mvPeas)} <b class="arr">${ARROW[M.pd]}</b>${M.rep?` ${esc(L.mvRep)}`:''}</span></div>
     <div class="mrow">${ico(kn(13,16,1.2)+ac2(29,16,1.2))}<span>${esc(L.mvKn)} <b class="arr">${M.path.map(d=>ARROW[d]).join(' ')}</b></span></div></div>`:''}
-  <details class="kpd" id="kpd" ${kpOpen?"open":""}><summary>${esc(L.keeper)}: ${esc(P.keeper.n)} · ${esc(L.item)}: ${esc(P.item.n[lang])}${P.ready?"":" ("+esc(L.spentW)+")"}</summary><div class="kp">
-    <div class="pc"><small>${L.keeper}</small><b>${esc(P.keeper.n)}</b>${esc(P.keeper.d[lang])}</div>
-    <div class="pc item ${P.ready?'':'spent'}"><small>${L.item}</small><b>${esc(P.item.n[lang])}</b>${esc(P.item.d[lang])}<span class="rc">${esc(RC[P.item.rc][lang])}</span>
+  <details class="kpd" id="kpd" ${kpOpen?"open":""}><summary><img class="sm" src="${AP}gardians/${P.keeper.id}.webp" alt="">${esc(P.keeper.n)} · <img class="sm" src="${AP}obxectos/${P.item.id}.webp" alt="">${esc(P.item.n[lang])}${P.ready?"":" ("+esc(L.spentW)+")"}</summary><div class="kp">
+    <div class="pc"><img class="pcim" src="${AP}gardians/${P.keeper.id}.webp" alt=""><small>${L.keeper}</small><b>${esc(P.keeper.n)}</b>${esc(P.keeper.d[lang])}</div>
+    <div class="pc item ${P.ready?'':'spent'}"><img class="pcim ob" src="${AP}obxectos/${P.item.id}.webp" alt=""><small>${L.item}</small><b>${esc(P.item.n[lang])}</b>${esc(P.item.d[lang])}<span class="rc">${esc(RC[P.item.rc][lang])}</span>
       <button data-a="item" ${act&&P.ready&&!G.itemUsed&&!mode?'':'disabled'}>${L.use}</button></div>
   </div></details>
   <div class="decks"><span>${L.actDeck}: ${G.act.length}</span><span>${L.movDeck}: ${G.mov.length}</span></div>
@@ -881,6 +890,7 @@ function applyGame(st){
     G.tiles.forEach((t,i)=>{if(t.b&&!old.tiles[i].b)burst(Math.floor(i/5),i%5,12)});
     G.cottages.forEach((c,i)=>{if(c.b&&old.cottages[i]&&!old.cottages[i].b){burst(c.r,c.c,24);snd(120,.4,'sawtooth',500,.07)}});
     if((G.hits||0)>(old.hits||0)){fx.anims.push({k:'expl',x:G.dr.c*100+50,y:G.dr.r*100+70,t:0,d:.6,h:60});fx.red=1;fx.shake=.4;snd(220,.4,'sawtooth',70,.1)}
+    if(G.hammer.on&&!old.hammer.on)showToast(AP+'cartas/martelon.webp',cn('martelo'));
     if(G.defeated&&!old.defeated){fx.big=L.rage;fx.size=60;fx.bigT=2.5}
     if(G.shot&&(!old.shot||G.shot.n!==old.shot.n))fx.lines.push({vert:G.shot.vert,r:G.shot.r,c:G.shot.c,t:.7});
   }

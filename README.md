@@ -27,7 +27,9 @@ chamuscon/
     │   ├── po/                 1 a 4  (polvo)
     │   └── frecha.png
     ├── cartas/                 lume, faisca, bafarada, voo, barriga-baleira,
-    │                           neboa, arqueiro-durmido, folga
+    │                           neboa, arqueiro-durmido, folga, martelon
+    ├── gardians/               trasno, meiga, frade, larpeira, pastora, ferreira
+    ├── obxectos/               fol, zocas, testo, chourizo, mapa, paraugas
     ├── iconas/                 pa, barriga, alen, monte, tunel, comer, seguinte
     └── interface/              marco-carta
 ```

@@ -590,11 +590,12 @@ const FR={
  flame:seq('efectos/lume/',6),expl:seq('efectos/explosion/',6),smoke:seq('efectos/fume/',4),dust:seq('efectos/po/',4),
  arrow:['efectos/frecha'],
  tiles:['prado','prado-queimado','flores','flores-queimado','bosque','bosque-queimado','monte','monte-queimado','lagoa','lagoa-queimada','tunel','tunel-queimado'].map(n=>'casillas/'+n)};
-const IMG={};for(const k in FR)IMG[k]=FR[k].map(p=>{const im=new Image();im.onload=()=>{im.ok=1};im.src=AP+p+'.png';return im});
-document.documentElement.style.setProperty('--frame',`url(${AP}interface/marco-carta.png)`);
+const IMG={};for(const k in FR)IMG[k]=FR[k].map(p=>{const im=new Image();im.onload=()=>{im.ok=1};im.onerror=()=>{if(!im.fb){im.fb=1;im.src=AP+p+'.png'}};im.src=AP+p+'.webp';return im});
+const FB=`onerror="this.onerror=null;this.src=this.src.replace('.webp','.png')"`;
+document.documentElement.style.setProperty('--frame',`url(${AP}interface/marco-carta.webp)`);
 const ARTF={lume:'lume',faisca:'faisca',bafa:'bafarada',voo:'voo',fame:'barriga-baleira',neboa:'neboa',sono:'arqueiro-durmido',folga:'folga'};
 const ICF=['pa','barriga','alen','monte','tunel','comer','seguinte'];
-const ic=i=>`<img class="ic2" src="${AP}iconas/${ICF[i]}.png" alt="">`;
+const ic=i=>`<img class="ic2" src="${AP}iconas/${ICF[i]}.webp" ${FB} alt="">`;
 Object.assign(ICO,{chomp:ic(5),burrow:ic(4),hide:ic(3),end:ic(6),item:ICO.item});
 function spr(name,i,x,y,h,flip){const im=IMG[name]&&IMG[name][i];if(!im||!im.ok)return false;const w=h*im.naturalWidth/im.naturalHeight;cx.save();cx.translate(x,y);if(flip<0)cx.scale(-1,1);cx.drawImage(im,-w/2,-h,w,h);cx.restore();return true}
 const TILEIDX={plain:0,cottage:0,flowers:2,forest:4,mountain:6,lake:8,tunnel:10};
@@ -771,7 +772,7 @@ function ui(){
     <div class="stat"><small>${ic(2)} ${L.void}</small><b>${G.voidN}</b></div>
   </div>
   ${!mine&&!G.over?`<p class="wait">${esc(fm(L.waitTurn,{p:pname(P)}))}</p>`:''}
-  ${mine&&G.phase==='choose'?`<div><p class="lab">${L.hand}</p><div class="hand">${P.hand.map((c,i)=>`<div class="ac">${c.k in ARTF?`<img class="art2" src="${AP}cartas/${ARTF[c.k]}.png" alt="">`:ART[c.k]()}<span class="nm">${esc(cn(c.k))}</span><span class="apb">${CARDS[c.k].ap} ${L.ap}</span><span class="ds">${esc(CARDS[c.k].d[lang])}</span>
+  ${mine&&G.phase==='choose'?`<div><p class="lab">${L.hand}</p><div class="hand">${P.hand.map((c,i)=>`<div class="ac">${c.k in ARTF?`<img class="art2" src="${AP}cartas/${ARTF[c.k]}.webp" ${FB} alt="">`:ART[c.k]()}<span class="nm">${esc(cn(c.k))}</span><span class="apb">${CARDS[c.k].ap} ${L.ap}</span><span class="ds">${esc(CARDS[c.k].d[lang])}</span>
      <div class="row"><button class="play" data-play="${i}" ${busy?'disabled':''}>${L.play}</button><button class="disc" data-disc="${i}" ${busy?'disabled':''}>${L.discard}</button></div></div>`).join('')}</div></div>`:''}
   ${mine&&G.phase==='act'?`<div class="acts">
     ${sp.map(([k,n])=>`<button class="sp" data-sp="${k}" ${act&&!mode?'':'disabled'}>${esc(n)} (${L.free})</button>`).join('')}

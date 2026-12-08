@@ -32,21 +32,21 @@ chamuscon/
     └── interface/              marco-carta
 ```
 
-Todas las imágenes son PNG con fondo transparente.
+Las imágenes están en WebP (pesan mucho menos que PNG) con fondo transparente. La portada del menú es `interface/portada.jpg`.
 
 ## Cómo cambiar una imagen
 
 1. Haz la imagen nueva en PNG con fondo transparente.
-2. Ponle **exactamente el mismo nombre** que la que sustituye (por ejemplo `quieto.png`) y guárdala en la misma carpeta.
+2. Ponle **el mismo nombre** que la que sustituye, pero acabado en `.png` (por ejemplo `quieto.png`), guárdala en la misma carpeta y **borra el `.webp`** con ese nombre. El juego usa el WebP si existe y, si no, el PNG.
 3. Dentro de cada carpeta de personaje, todas las poses deben tener **el mismo tamaño de imagen** y el personaje **con los pies abajo y en el centro**. Así no "salta" al cambiar de pose.
-4. Los personajes miran hacia la derecha: el juego les da la vuelta solo cuando van hacia la izquierda.
+4. Los personajes miran hacia la derecha: el juego les da la vuelta (en espejo) solo cuando van hacia la izquierda, así que no hace falta dibujar la versión hacia la izquierda.
 5. Si falta una imagen o no carga, el juego usa su dibujo de respaldo (el dragón verde dibujado con código), así que nunca se queda en blanco.
 
 Tamaños que usa ahora (puedes usar otros, pero iguales dentro de la misma carpeta):
 
 | Carpeta | Tamaño |
 |---|---|
-| personaxes/dragon | 700 × 420 (el cuerpo en el centro; en `lume` la llamarada sale hacia la derecha) |
+| personaxes/dragon | 500 × 300 (el cuerpo en el centro; en `lume` la llamarada sale hacia la derecha) |
 | personaxes/aldean, arqueiros | 256 × 256 |
 | personaxes/cabaleiro, martelon | 288 × 256 |
 | casas | 320 × 300 |
